@@ -158,6 +158,7 @@ namespace CupheadBot
                 float ay = haz.Acceleration.y;
 
                 bool isLargeBoss = !haz.IsExactProjectile && (hSize.x >= 140f || hSize.y >= 180f);
+                bool isFastRollingBall = isLargeBoss && Mathf.Abs(vx) >= 750f;
                 bool isChargingOrFast = Mathf.Abs(vx) > 150f || (!isLargeBoss && Mathf.Abs(ax) > 250f);
                 bool isLargeBossPart = !haz.IsExactProjectile && !isChargingOrFast && hSize.y >= 180f && (vx * vx + vy * vy) < 900f * 900f;
                 bool smokeWide = hSize.x >= 120f || hSize.y >= 200f ||
@@ -197,7 +198,7 @@ namespace CupheadBot
                     float nextT = (t + 1) * dt;
                     float velT = isLargeBossPart
                         ? Mathf.Min(nextT, 0.22f)
-                        : (isLargeBoss ? Mathf.Min(nextT, 0.35f) : nextT);
+                        : ((isLargeBoss && !isFastRollingBall) ? Mathf.Min(nextT, 0.35f) : nextT);
                     float accT = haz.IsExactProjectile
                         ? nextT
                         : (isLargeBossPart ? Mathf.Min(nextT, 0.12f) : (isChargingOrFast ? Mathf.Min(nextT, 0.35f) : Mathf.Min(nextT, 0.20f)));
@@ -227,7 +228,7 @@ namespace CupheadBot
                         {
                             cx = Mathf.Clamp(cx, state.ArenaLeft - 60f, state.ArenaRight + 60f);
                         }
-                        else if (BossHints.Current.ClampHazardsToArena && !haz.IsExactProjectile && isChargingOrFast)
+                        else if (BossHints.Current.ClampHazardsToArena && !haz.IsExactProjectile && isChargingOrFast && !isFastRollingBall)
                         {
                             float pad = Mathf.Max(0f, hExt.x - 20f);
                             float minX = state.ArenaLeft + pad;

@@ -5,9 +5,9 @@ namespace CupheadBot
 {
     internal static class GroundPlanner
     {
-        private const int RootBeamWidth = 7;
-        private const int BeamWidth = 5;
-        private const int MaxCandidates = 100;
+        private const int RootBeamWidth = 11;
+        private const int BeamWidth = 11;
+        private const int MaxCandidates = 160;
 
         private struct BeamNode
         {
@@ -27,6 +27,8 @@ namespace CupheadBot
         private static readonly SimResult[] _finalResults = new SimResult[MaxCandidates];
         private static readonly float[] _finalScores = new float[MaxCandidates];
         private static readonly bool[] _usedRoot = new bool[16];
+        private static readonly int[] _usedRootCount = new int[16];
+        private static readonly bool[] _pickedCand = new bool[MaxCandidates];
         private static readonly int[] _topCandIndices = new int[5];
 
         public static GroundManeuver Plan(
@@ -190,22 +192,25 @@ namespace CupheadBot
             GroundSimulator.SimulateStep(state, ref replay, node.Action3, GroundManeuvers.StepStarts[3], GroundManeuvers.StepLengths[3], dt, pathOut);
         }
 
-        // Picks the best node per unique RootAction first, preventing beam collapse onto a single action
+        // Picks top unique RootActions first, then fills remaining slots so Walk->Jump sequences aren't pruned
         private static int SelectDiverseBeam(int candCount, int limit, bool ensureGroundNode)
         {
             if (candCount <= 0) return 0;
 
-            Array.Clear(_usedRoot, 0, _usedRoot.Length);
+            Array.Clear(_usedRootCount, 0, _usedRootCount.Length);
+            Array.Clear(_pickedCand, 0, candCount);
             int count = 0;
+            int distinctLimit = Math.Min(limit, 7);
 
-            while (count < limit && count < candCount)
+            while (count < distinctLimit && count < candCount)
             {
                 int bestIdx = -1;
                 float bestScore = float.NegativeInfinity;
                 for (int i = 0; i < candCount; i++)
                 {
+                    if (_pickedCand[i]) continue;
                     int r = (int)_beamNext[i].RootAction;
-                    if (_usedRoot[r]) continue;
+                    if (_usedRootCount[r] > 0) continue;
                     if (_beamNext[i].IntermediateScore > bestScore)
                     {
                         bestScore = _beamNext[i].IntermediateScore;
@@ -215,7 +220,8 @@ namespace CupheadBot
                 if (bestIdx < 0) break;
 
                 _beamCurr[count++] = _beamNext[bestIdx];
-                _usedRoot[(int)_beamNext[bestIdx].RootAction] = true;
+                _pickedCand[bestIdx] = true;
+                _usedRootCount[(int)_beamNext[bestIdx].RootAction]++;
             }
 
             if (ensureGroundNode && count > 0)
@@ -238,8 +244,34 @@ namespace CupheadBot
                         }
                     }
                     if (bestGround >= 0)
+                    {
                         _beamCurr[count - 1] = _beamNext[bestGround];
+                        _pickedCand[bestGround] = true;
+                        _usedRootCount[(int)_beamNext[bestGround].RootAction]++;
+                    }
                 }
+            }
+
+            while (count < limit && count < candCount)
+            {
+                int bestIdx = -1;
+                float bestScore = float.NegativeInfinity;
+                for (int i = 0; i < candCount; i++)
+                {
+                    if (_pickedCand[i]) continue;
+                    int r = (int)_beamNext[i].RootAction;
+                    if (_usedRootCount[r] >= 2) continue;
+                    if (_beamNext[i].IntermediateScore > bestScore)
+                    {
+                        bestScore = _beamNext[i].IntermediateScore;
+                        bestIdx = i;
+                    }
+                }
+                if (bestIdx < 0) break;
+
+                _beamCurr[count++] = _beamNext[bestIdx];
+                _pickedCand[bestIdx] = true;
+                _usedRootCount[(int)_beamNext[bestIdx].RootAction]++;
             }
 
             return count;

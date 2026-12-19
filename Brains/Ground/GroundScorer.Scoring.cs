@@ -62,8 +62,9 @@ namespace CupheadBot
 
             if (BossHints.Current.PreferHighPlatforms && _cachedPlatCount > 0)
             {
-                score += (s.Pos.y - state.ArenaGround) * 4.0f;
-                if (s.Grounded && s.PlatIdx >= 0) score += 1200f;
+                score += (s.Pos.y - state.ArenaGround) * 5.0f;
+                if (s.Grounded && s.PlatIdx >= 0)
+                    score += (s.Pos.y > state.PlayerPos.y + 15f) ? 1200f : 150f;
                 score -= Mathf.Abs(s.Pos.x - bestSafePlatX) * 0.8f;
             }
             else if (ctx.SeekSwitchOverDanger)
@@ -178,7 +179,7 @@ namespace CupheadBot
                 score += (res.MaxY - state.ArenaGround) * 2.5f;
                 score += (res.EndPos.y - state.ArenaGround) * 5.0f;
                 if (res.EndOnPlatform)
-                    score += (res.EndPos.y > state.PlayerPos.y + 25f) ? 4500f : 3000f;
+                    score += (res.EndPos.y > state.PlayerPos.y + 20f) ? 4500f : 2200f;
                 score -= Mathf.Abs(res.EndPos.x - bestSafePlatX) * 1.2f;
             }
             else if (state.FloorIsDangerous && (_cachedPlatCount > 0 || ctx.SeekSwitchOverDanger))
