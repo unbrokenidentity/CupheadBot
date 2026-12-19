@@ -24,17 +24,19 @@ namespace CupheadBot
                 float bestClimbScore = float.NegativeInfinity;
                 float bestClimbX = clusterCenterX;
                 bool foundReachable = false;
+                float maxStepDy = state.IsChalice ? 340f : 255f;
 
                 for (int i = 0; i < state.Platforms.Count; i++)
                 {
                     var p = state.Platforms[i];
                     float px = p.Bounds.center.x;
-                    float py = p.Bounds.max.y;
+                    float py = p.Bounds.max.y + Mathf.Clamp(p.Velocity.y * 0.25f, -40f, 40f);
                     float dy = py - state.PlayerPos.y;
-                    if (dy < 20f || dy > 225f) continue;
+                    if (dy < 20f || dy > maxStepDy) continue;
 
                     foundReachable = true;
                     float s = dy * 2.0f - Mathf.Abs(px - state.PlayerPos.x) * 0.9f;
+                    if (BossHints.IsPlatformDying(state, i)) s -= 1500f;
                     if (s > bestClimbScore)
                     {
                         bestClimbScore = s;

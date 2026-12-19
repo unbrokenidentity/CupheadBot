@@ -157,7 +157,8 @@ namespace CupheadBot
                 float ax = haz.Acceleration.x;
                 float ay = haz.Acceleration.y;
 
-                bool isChargingOrFast = Mathf.Abs(vx) > 150f || Mathf.Abs(ax) > 250f;
+                bool isLargeBoss = !haz.IsExactProjectile && (hSize.x >= 140f || hSize.y >= 180f);
+                bool isChargingOrFast = Mathf.Abs(vx) > 150f || (!isLargeBoss && Mathf.Abs(ax) > 250f);
                 bool isLargeBossPart = !haz.IsExactProjectile && !isChargingOrFast && hSize.y >= 180f && (vx * vx + vy * vy) < 900f * 900f;
                 bool smokeWide = hSize.x >= 120f || hSize.y >= 200f ||
                                  (state.FloorIsDangerous && hMin.y <= state.ArenaGround + 90f && hSize.y >= 80f);
@@ -194,7 +195,9 @@ namespace CupheadBot
                 for (int t = 0; t < GroundManeuvers.Horizon; t++)
                 {
                     float nextT = (t + 1) * dt;
-                    float velT = isLargeBossPart ? Mathf.Min(nextT, 0.22f) : nextT;
+                    float velT = isLargeBossPart
+                        ? Mathf.Min(nextT, 0.22f)
+                        : (isLargeBoss ? Mathf.Min(nextT, 0.35f) : nextT);
                     float accT = haz.IsExactProjectile
                         ? nextT
                         : (isLargeBossPart ? Mathf.Min(nextT, 0.12f) : (isChargingOrFast ? Mathf.Min(nextT, 0.35f) : Mathf.Min(nextT, 0.20f)));
@@ -221,7 +224,17 @@ namespace CupheadBot
                         cx = baseCenter.x + vx * velT + ax * accHalfT2;
                         cy = baseCenter.y + vy * velT + ay * accHalfT2;
                         if (state.IsChessBoss && isChargingOrFast)
+                        {
                             cx = Mathf.Clamp(cx, state.ArenaLeft - 60f, state.ArenaRight + 60f);
+                        }
+                        else if (BossHints.Current.ClampHazardsToArena && !haz.IsExactProjectile && isChargingOrFast)
+                        {
+                            float pad = Mathf.Max(0f, hExt.x - 20f);
+                            float minX = state.ArenaLeft + pad;
+                            float maxX = state.ArenaRight - pad;
+                            if (minX <= maxX)
+                                cx = Mathf.Clamp(cx, minX, maxX);
+                        }
 
                         if (clampGround && cy < minGroundY)
                         {

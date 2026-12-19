@@ -15,7 +15,7 @@ namespace CupheadBot
                 : 100000f;
 
             if (s.SmokeDashedThroughWide)
-                score -= 25000f;
+                score -= 55000f;
 
             if (state.HasSmokeDash && s.MinPostDashHazardDist < 20f)
                 score -= (20f - s.MinPostDashHazardDist) * 500f;
@@ -28,10 +28,13 @@ namespace CupheadBot
                 score -= (24f - s.MinHazardDist) * 25f;
 
             float minWallDist = Mathf.Min(s.Pos.x - state.ArenaLeft, state.ArenaRight - s.Pos.x);
-            float wallThresh = ctx.SeekSwitchOverDanger ? 50f : (BossHints.Current.ChessParryFromAboveOnly ? 280f : 230f);
+            bool climbingPlats = BossHints.Current.PreferHighPlatforms && _cachedPlatCount > 0;
+            float wallThresh = (ctx.SeekSwitchOverDanger || climbingPlats)
+                ? 50f
+                : (BossHints.Current.ChessParryFromAboveOnly ? 280f : 230f);
             if (minWallDist < wallThresh)
                 score -= (wallThresh - minWallDist) * (BossHints.Current.ChessParryFromAboveOnly ? 14.0f : 10.0f);
-            if (!ctx.SeekSwitchOverDanger && minWallDist < 140f)
+            if (!ctx.SeekSwitchOverDanger && !climbingPlats && minWallDist < 140f)
                 score -= (140f - minWallDist) * 24.0f;
 
             if (BossHints.Current.IsXInAvoidColumn(s.Pos.x))
@@ -117,7 +120,7 @@ namespace CupheadBot
             }
 
             if (res.SmokeDashedThroughWide)
-                score -= 25000f;
+                score -= 55000f;
 
             if (state.HasSmokeDash && res.MinPostDashHazardDist < 22f)
                 score -= (22f - res.MinPostDashHazardDist) * 550f;
@@ -131,11 +134,17 @@ namespace CupheadBot
             if (res.EndGrounded) score += 90f;
 
             float minWallDist = Mathf.Min(res.EndPos.x - state.ArenaLeft, state.ArenaRight - res.EndPos.x);
-            float wallThresh = ctx.SeekSwitchOverDanger ? 50f : (BossHints.Current.ChessParryFromAboveOnly ? 290f : 240f);
+            bool climbingPlats = BossHints.Current.PreferHighPlatforms && _cachedPlatCount > 0;
+            float wallThresh = (ctx.SeekSwitchOverDanger || climbingPlats)
+                ? 50f
+                : (BossHints.Current.ChessParryFromAboveOnly ? 290f : 240f);
             if (minWallDist < wallThresh)
                 score -= (wallThresh - minWallDist) * (BossHints.Current.ChessParryFromAboveOnly ? 16.0f : 12.0f);
-            if (!ctx.SeekSwitchOverDanger && minWallDist < 150f)
+            if (!ctx.SeekSwitchOverDanger && !climbingPlats && minWallDist < 150f)
                 score -= (150f - minWallDist) * 30.0f;
+
+            if (usedDash && !ctx.SeekSwitchOverDanger && !res.TouchedParrySwitch && minWallDist < 90f)
+                score -= 1200f;
 
             if (BossHints.Current.HasSafeBounds &&
                 (res.EndPos.x < BossHints.Current.SafeLeft || res.EndPos.x > BossHints.Current.SafeRight))
@@ -258,8 +267,8 @@ namespace CupheadBot
                     res.EndOnPlatform && _cachedPlatCount > 1 && res.EndPos.y < state.PlayerPos.y - 40f;
 
                 bool allowClimbJump = BossHints.Current.PreferHighPlatforms && !res.AnyHit && !res.EndFallingOverDanger &&
-                    Mathf.Abs(state.PlayerPos.x - bestSafePlatX) < 220f &&
-                    (res.EndOnPlatform || res.MaxY > state.PlayerPos.y + 60f);
+                    ((res.EndOnPlatform && res.EndPos.y > state.PlayerPos.y + 15f) ||
+                     (Mathf.Abs(state.PlayerPos.x - bestSafePlatX) < 340f && res.MaxY > state.PlayerPos.y + 55f));
 
                 bool allowChessParry = state.IsChessBoss && res.TouchedParry && !res.AnyHit && !res.EndFallingOverDanger &&
                     (!usedDash || state.IsChalice) && (!BossHints.Current.ChessParryFromAboveOnly || minWallDist > 160f);

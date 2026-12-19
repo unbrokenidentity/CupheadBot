@@ -119,7 +119,9 @@ namespace CupheadBot
             {
                 _finalResults[i] = GroundSimulator.FinalizeResult(state, _beamNext[i].State, GroundManeuvers.Horizon, dt);
                 bool endsOnDying = _finalResults[i].EndOnPlatform && GroundScorer.IsPlatformDyingCached(_finalResults[i].EndPlatIdx);
-                if (!onDyingPlat && !endsOnDying && GroundManeuvers.IsGround(_beamNext[i].RootAction) &&
+                bool endsSafeOnFloor = !state.FloorIsDangerous || _finalResults[i].EndOnPlatform;
+                if (!onDyingPlat && !endsOnDying && endsSafeOnFloor &&
+                    GroundManeuvers.IsGround(_beamNext[i].RootAction) &&
                     !_finalResults[i].AnyHit && !_finalResults[i].EndFallingOverDanger)
                 {
                     anyGroundSafe = true;

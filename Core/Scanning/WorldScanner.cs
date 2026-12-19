@@ -206,6 +206,13 @@ namespace CupheadBot
                 }
                 else
                 {
+                    // Suppress 24fps animation collider-shift acceleration spikes on stationary/slow boss bodies
+                    if ((entity.Bounds.size.x >= 140f || entity.Bounds.size.y >= 150f) &&
+                        Mathf.Abs(entity.Velocity.x) < 150f && Mathf.Abs(entity.Velocity.y) < 150f)
+                    {
+                        entity.Acceleration = Vector2.zero;
+                    }
+
                     var parrySwitch = col.GetComponentInParent<ParrySwitch>();
                     if (parrySwitch != null && parrySwitch.enabled && parrySwitch.IsParryable)
                     {

@@ -94,7 +94,7 @@ namespace CupheadBot
                 {
                     s.Dashing = false;
                     s.DashTimer = 0f;
-                    s.PostDashTicksRemaining = 8;
+                    s.PostDashTicksRemaining = state.HasSmokeDash ? 16 : 8;
                     vx = 0f;
                     s.VelYNorm = 0f;
                 }
@@ -207,7 +207,11 @@ namespace CupheadBot
                 return;
             }
 
-            if (state.HasSolidFloor && !state.FloorIsDangerous && vy <= 0f)
+            bool canLandOnSolidFloor = state.HasSolidFloor &&
+                (!state.FloorIsDangerous ||
+                 (!state.IsChessBoss && state.Platforms.Count > 0 && (state.PitY <= -90000f || state.ArenaGround > state.PitY + 20f)));
+
+            if (canLandOnSolidFloor && vy <= 0f)
             {
                 if (SimFrameCache.GroundCount > 0)
                 {

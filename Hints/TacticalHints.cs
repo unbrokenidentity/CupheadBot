@@ -9,6 +9,7 @@ namespace CupheadBot
         public bool PreferLowPlatforms;
         public bool PreferHighPlatforms;
         public bool ForceFloorDangerous;
+        public bool ClampHazardsToArena;
 
         public bool HasPendingParrySwitch;
         public Vector2 PendingParrySwitchPos;
