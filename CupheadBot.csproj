@@ -1,0 +1,60 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFramework>net35</TargetFramework>
+		<AssemblyName>CupheadBot</AssemblyName>
+		<LangVersion>7.3</LangVersion>
+		<ImplicitUsings>disable</ImplicitUsings>
+
+		<_SteamPath Condition="'$(CupheadDir)' == '' and '$([MSBuild]::IsOSPlatform(`Windows`))' == 'true'">$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Valve\Steam', 'InstallPath', null, RegistryView.Registry32))</_SteamPath>
+		<_SteamPath Condition="'$(_SteamPath)' == '' and '$([MSBuild]::IsOSPlatform(`Windows`))' == 'true'">$([MSBuild]::GetRegistryValueFromView('HKEY_CURRENT_USER\Software\Valve\Steam', 'SteamPath', null, RegistryView.Default))</_SteamPath>
+
+		<CupheadDir Condition="'$(CupheadDir)' == '' and '$(_SteamPath)' != '' and Exists('$(_SteamPath)\steamapps\common\Cuphead\Cuphead_Data\Managed\Assembly-CSharp.dll')">$(_SteamPath)\steamapps\common\Cuphead</CupheadDir>
+		<CupheadDir Condition="'$(CupheadDir)' == '' and Exists('$(MSBuildProgramFiles32)\Steam\steamapps\common\Cuphead\Cuphead_Data\Managed\Assembly-CSharp.dll')">$(MSBuildProgramFiles32)\Steam\steamapps\common\Cuphead</CupheadDir>
+		<CupheadDir Condition="'$(CupheadDir)' == '' and Exists('D:\SteamLibrary\steamapps\common\Cuphead\Cuphead_Data\Managed\Assembly-CSharp.dll')">D:\SteamLibrary\steamapps\common\Cuphead</CupheadDir>
+		<CupheadDir Condition="'$(CupheadDir)' == '' and Exists('E:\SteamLibrary\steamapps\common\Cuphead\Cuphead_Data\Managed\Assembly-CSharp.dll')">E:\SteamLibrary\steamapps\common\Cuphead</CupheadDir>
+		<CupheadDir Condition="'$(CupheadDir)' == '' and Exists('C:\GOG Games\Cuphead\Cuphead_Data\Managed\Assembly-CSharp.dll')">C:\GOG Games\Cuphead</CupheadDir>
+
+		<FrameworkPathOverride Condition="'$(CupheadDir)' != ''">$(CupheadDir)\Cuphead_Data\Managed</FrameworkPathOverride>
+		<AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
+		<DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+		<NoStdLib>true</NoStdLib>
+	</PropertyGroup>
+
+	<ItemGroup Condition="'$(CupheadDir)' != ''">
+		<Reference Include="$(CupheadDir)\Cuphead_Data\Managed\mscorlib.dll">
+			<Private>false</Private>
+		</Reference>
+		<Reference Include="$(CupheadDir)\Cuphead_Data\Managed\System*.dll">
+			<Private>false</Private>
+		</Reference>
+		<Reference Include="$(CupheadDir)\BepInEx\core\BepInEx.dll">
+			<Private>false</Private>
+		</Reference>
+		<Reference Include="$(CupheadDir)\BepInEx\core\0Harmony.dll">
+			<Private>false</Private>
+		</Reference>
+		<Reference Include="$(CupheadDir)\Cuphead_Data\Managed\Assembly-CSharp.dll">
+			<Private>false</Private>
+		</Reference>
+		<Reference Include="$(CupheadDir)\Cuphead_Data\Managed\UnityEngine*.dll">
+			<Private>false</Private>
+		</Reference>
+		<Reference Include="$(CupheadDir)\Cuphead_Data\Managed\Rewired*.dll">
+			<Private>false</Private>
+		</Reference>
+	</ItemGroup>
+
+	<Target Name="ValidateCupheadDir" BeforeTargets="ResolveAssemblyReferences">
+		<Error Condition="'$(CupheadDir)' == '' or !Exists('$(CupheadDir)\Cuphead_Data\Managed\Assembly-CSharp.dll')"
+			   Text="Cuphead directory not found! Create CupheadBot.csproj.user with &lt;CupheadDir&gt;...&lt;/CupheadDir&gt; or pass -p:CupheadDir=&quot;PATH&quot;." />
+		<Error Condition="!Exists('$(CupheadDir)\BepInEx\core\BepInEx.dll')"
+			   Text="BepInEx was not found in '$(CupheadDir)\BepInEx\core'. Install BepInEx 5 into your Cuphead folder first." />
+	</Target>
+
+	<Target Name="PostBuild" AfterTargets="PostBuildEvent" Condition="'$(SkipPluginCopy)' != 'true' and Exists('$(CupheadDir)\BepInEx')">
+		<MakeDir Directories="$(CupheadDir)\BepInEx\plugins" />
+		<Copy SourceFiles="$(TargetPath)" DestinationFolder="$(CupheadDir)\BepInEx\plugins" />
+	</Target>
+
+</Project>

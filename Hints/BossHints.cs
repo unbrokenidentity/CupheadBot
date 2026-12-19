@@ -1,0 +1,143 @@
+﻿using System.Collections.Generic;
+
+namespace CupheadBot
+{
+    public static class BossHints
+    {
+        public static TacticalHints Current;
+
+        private static readonly ChessPawnHints _chessPawnHints = new ChessPawnHints();
+
+        private static readonly Dictionary<Levels, BossHintModule> _modules = new Dictionary<Levels, BossHintModule>
+        {
+            // Isle 1
+            { Levels.Veggies, new VeggiesHints() },
+            { Levels.Slime, new SlimeHints() },
+            { Levels.Frogs, new FrogsHints() },
+            { Levels.Flower, new FlowerHints() },
+            { Levels.FlyingBlimp, new FlyingBlimpHints() },
+
+            // Isle 2
+            { Levels.Baroness, new BaronessHints() },
+            { Levels.Clown, new ClownHints() },
+            { Levels.Dragon, new DragonHints() },
+            { Levels.FlyingBird, new FlyingBirdHints() },
+            { Levels.FlyingGenie, new FlyingGenieHints() },
+
+            // Isle 3 & Inkwell Hell
+            { Levels.Bee, new BeeHints() },
+            { Levels.Pirate, new PirateHints() },
+            { Levels.Mouse, new MouseHints() },
+            { Levels.Robot, new RobotHints() },
+            { Levels.FlyingMermaid, new FlyingMermaidHints() },
+            { Levels.SallyStagePlay, new SallyStagePlayHints() },
+            { Levels.Train, new TrainHints() },
+            { Levels.Devil, new DevilHints() },
+
+            // King Dice & Minibosses
+            { Levels.DicePalaceMain, new DicePalaceMainHints() },
+            { Levels.DicePalaceBooze, new DicePalaceBoozeHints() },
+            { Levels.DicePalaceChips, new DicePalaceChipsHints() },
+            { Levels.DicePalaceCigar, new DicePalaceCigarHints() },
+            { Levels.DicePalaceDomino, new DicePalaceDominoHints() },
+            { Levels.DicePalaceEightBall, new DicePalaceEightBallHints() },
+            { Levels.DicePalaceFlyingHorse, new DicePalaceFlyingHorseHints() },
+            { Levels.DicePalaceFlyingMemory, new DicePalaceFlyingMemoryHints() },
+            { Levels.DicePalacePachinko, new DicePalacePachinkoHints() },
+            { Levels.DicePalaceRabbit, new DicePalaceRabbitHints() },
+            { Levels.DicePalaceRoulette, new DicePalaceRouletteHints() },
+
+            // DLC
+            { Levels.Airplane, new AirplaneHints() },
+            { Levels.RumRunners, new RumRunnersHints() },
+            { Levels.OldMan, new OldManHints() },
+            { Levels.SnowCult, new SnowCultHints() },
+            { Levels.FlyingCowboy, new FlyingCowboyHints() },
+            { Levels.Saltbaker, new SaltbakerHints() },
+
+            // King's Leap (chess)
+            { Levels.ChessPawn, _chessPawnHints },
+            { Levels.ChessKnight, new ChessKnightHints() },
+            { Levels.ChessBishop, new ChessBishopHints() },
+            { Levels.ChessRook, new ChessRookHints() },
+            { Levels.ChessQueen, new ChessQueenHints() },
+            { Levels.ChessKing, new ChessKingHints() }
+        };
+
+        private static Level _cachedLevel;
+        private static BossHintModule _activeModule;
+        private static int _refreshCooldown;
+
+        public static void Update(WorldState state)
+        {
+            Current = default(TacticalHints);
+
+            var level = Level.Current;
+            if (!state.InLevel || level == null)
+            {
+                _cachedLevel = null;
+                _activeModule = null;
+                ClearAllRefs();
+                return;
+            }
+
+            if (level != _cachedLevel)
+            {
+                _cachedLevel = level;
+                _refreshCooldown = 0;
+                ClearAllRefs();
+                _modules.TryGetValue(level.CurrentLevel, out _activeModule);
+            }
+
+            if (_activeModule == null)
+                return;
+
+            int maxCooldown = _activeModule.GetMaxRefreshCooldown();
+            if (_refreshCooldown > maxCooldown)
+                _refreshCooldown = maxCooldown;
+
+            if (_refreshCooldown <= 0)
+            {
+                _refreshCooldown = _activeModule.RefreshInterval;
+                _activeModule.CacheComponents();
+            }
+            else
+            {
+                _refreshCooldown--;
+            }
+
+            _activeModule.UpdateHints(state, ref Current);
+        }
+
+        public static void InjectSyntheticHazards(WorldState state)
+        {
+            if (Level.Current == null || _activeModule == null) return;
+            _activeModule.InjectSyntheticHazards(state);
+        }
+
+        public static bool IsChessPawnWaitingOnFloor(int rootInstanceId, float arenaGround, out float pawnX)
+        {
+            return _chessPawnHints.IsPawnWaitingOnFloor(rootInstanceId, arenaGround, out pawnX);
+        }
+
+        public static bool TryGetChessPawnRunDir(
+            int rootInstanceId, float playerX, float arenaGround, out float dirToPlayer, out bool isWaitingOnFloor)
+        {
+            return _chessPawnHints.TryGetPawnRunDir(rootInstanceId, playerX, arenaGround, out dirToPlayer, out isWaitingOnFloor);
+        }
+
+        public static bool IsPlatformDying(WorldState state, int platIdx)
+        {
+            if (platIdx < 0 || platIdx >= state.Platforms.Count || _activeModule == null)
+                return false;
+
+            return _activeModule.IsPlatformDying(state, state.Platforms[platIdx]);
+        }
+
+        private static void ClearAllRefs()
+        {
+            foreach (var module in _modules.Values)
+                module.ClearRefs();
+        }
+    }
+}

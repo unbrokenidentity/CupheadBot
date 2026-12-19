@@ -1,0 +1,106 @@
+﻿using System.Collections.Generic;
+using UnityEngine;
+
+namespace CupheadBot
+{
+    public struct TrackedEntity
+    {
+        public int InstanceId;
+        public int RootInstanceId;
+        public string Name;
+        public Bounds Bounds;
+        public Vector2 Velocity;
+        public Vector2 Acceleration;
+
+        public bool IsCircle;
+        public float CircleRadius;
+
+        public bool IsObb;
+        public Vector2 ObbCenter;
+        public Vector2 ObbHalfSize;
+        public float ObbAngleRad;
+
+        public bool IsOrbiting;
+        public Vector2 OrbitRootPos;
+        public Vector2 OrbitRootVel;
+        public float OrbitRadius;
+        public float OrbitAngleRad;
+        public float OrbitOmegaRad;
+
+        public bool IsHazard;
+        public bool IsParryable;
+        public bool IsParrySwitch;
+        public bool IsExactProjectile;
+        public bool IsTarget;
+        public bool IsPlatform;
+        public bool CanFallThrough;
+        public bool IsSynthetic;
+    }
+
+    public class WorldState
+    {
+        public bool InLevel;
+        public bool Started;
+        public PlayerMode Mode;
+
+        public float ArenaLeft;
+        public float ArenaRight;
+        public float ArenaGround;
+        public float ArenaCeiling;
+        public bool HasSolidFloor;
+        public bool FloorIsDangerous;
+        public float PitY;
+
+        public Vector2 PlayerPos;
+        public Bounds PlayerBounds;
+        public int PlayerHP;
+        public int PlayerMaxHP;
+        public float SuperMeter;
+        public bool CanTakeDamage;
+        public bool IsPostHitInvuln;
+        public bool HasSmokeDash;
+        public bool HasFloatCharm;
+        public bool IsChalice;
+        public bool IsChessBoss;
+        public bool ControlsReversed;
+
+        public Weapon CurrentWeapon;
+        public Weapon PrimaryWeapon;
+        public Weapon SecondaryWeapon;
+        public Super EquippedSuper;
+        public Charm EquippedCharm;
+
+        public bool Grounded;
+        public bool Dashing;
+        public bool Ducking;
+        public bool GravityReversed;
+        public bool ChaliceDoubleJumped;
+        public float VelYNorm;
+        public LevelPlayerMotor.JumpManager.State JumpState;
+        public float JumpHoldTimer;
+        public float FloatTimer;
+        public float TimeInAir;
+        public LevelPlayerMotor.DashManager.State DashState;
+        public int DashDir;
+        public float DashTimer;
+        public float TimeSinceGroundDash;
+
+        public bool PlaneShrunk;
+        public bool PlaneShrinking;
+        public PlanePlayerAnimationController.ShrinkStates PlaneShrinkState;
+        public float PlaneShrinkCooldown;
+        public bool PlaneWeaponBusy;
+        public bool PlaneParrying;
+        public Vector2 PlaneTargetPos;
+
+        public float BossRemainingHP;
+        public float BossMaxHP;
+
+        public readonly List<Bounds> Grounds = new List<Bounds>(8);
+        public readonly List<TrackedEntity> Hazards = new List<TrackedEntity>(64);
+        public readonly List<TrackedEntity> Targets = new List<TrackedEntity>(32);
+        public readonly List<TrackedEntity> Parryables = new List<TrackedEntity>(16);
+        public readonly List<TrackedEntity> Platforms = new List<TrackedEntity>(16);
+        public readonly List<TrackedEntity> AllDebug = new List<TrackedEntity>(128);
+    }
+}
