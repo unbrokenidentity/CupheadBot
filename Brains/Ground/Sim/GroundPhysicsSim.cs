@@ -123,7 +123,7 @@ namespace CupheadBot
                     }
                 }
                 else if (pressJump && state.IsChalice && !s.DoubleJumped && !s.Grounded &&
-                         s.JumpState == LevelPlayerMotor.JumpManager.State.Used)
+                         !s.JumpBtnHeld && s.JumpState == LevelPlayerMotor.JumpManager.State.Used)
                 {
                     s.JumpState = LevelPlayerMotor.JumpManager.State.Hold;
                     s.DoubleJumped = true;

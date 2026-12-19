@@ -394,6 +394,7 @@ namespace CupheadBot
                 if (pathOut != null) pathOut[t] = s.Pos;
 
                 if (smokeInvuln) continue;
+                if (state.IsPostHitInvuln && t < 12) continue;
 
                 Vector2 boxHalf = isShrunkNow
                     ? new Vector2(22.5f + SafetyPad, 22.5f + SafetyPad)
@@ -413,9 +414,11 @@ namespace CupheadBot
                     }
                     else
                     {
-                        float accT = haz.IsExactProjectile ? futureT : Mathf.Min(futureT, 0.22f);
+                        bool isLargeBossPart = !haz.IsExactProjectile && haz.Bounds.size.y >= 180f && haz.Velocity.sqrMagnitude < 900f * 900f;
+                        float velT = isLargeBossPart ? Mathf.Min(futureT, 0.22f) : futureT;
+                        float accT = haz.IsExactProjectile ? futureT : (isLargeBossPart ? Mathf.Min(futureT, 0.12f) : Mathf.Min(futureT, 0.22f));
                         Vector2 baseCenter = haz.IsObb ? haz.ObbCenter : (Vector2)haz.Bounds.center;
-                        hCenter = baseCenter + haz.Velocity * futureT + 0.5f * haz.Acceleration * (accT * accT);
+                        hCenter = baseCenter + haz.Velocity * velT + 0.5f * haz.Acceleration * (accT * accT);
                     }
 
                     float dist = CollisionMath.DistanceToEntity(pCenter, boxHalf, haz, hCenter);

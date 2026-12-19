@@ -8,9 +8,12 @@ namespace CupheadBot
     {
         private static readonly FieldInfo _pillarDelayField =
             typeof(SnowCultLevelIcePillar).GetField("timeToDelay", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo _yetiBallField =
+            typeof(SnowCultLevelYeti).GetField("ball", BindingFlags.Instance | BindingFlags.NonPublic);
 
         private SnowCultLevelWizard _snowWizard;
         private SnowCultLevelYeti _snowYeti;
+        private GameObject _yetiBall;
         private SnowCultLevelJackFrost _jackFrost;
         private SnowCultLevelIcePillar[] _icePillars = new SnowCultLevelIcePillar[0];
         private readonly Dictionary<int, float> _pillarStartElapsed = new Dictionary<int, float>(16);
@@ -31,6 +34,7 @@ namespace CupheadBot
         {
             _snowWizard = null;
             _snowYeti = null;
+            _yetiBall = null;
             _jackFrost = null;
             _icePillars = new SnowCultLevelIcePillar[0];
             _pillarStartElapsed.Clear();
@@ -41,7 +45,11 @@ namespace CupheadBot
             if (_snowWizard == null)
                 _snowWizard = Object.FindObjectOfType<SnowCultLevelWizard>();
             if (_snowYeti == null)
+            {
                 _snowYeti = Object.FindObjectOfType<SnowCultLevelYeti>();
+                if (_snowYeti != null && _yetiBallField != null)
+                    _yetiBall = _yetiBallField.GetValue(_snowYeti) as GameObject;
+            }
             if (_jackFrost == null)
                 _jackFrost = Object.FindObjectOfType<SnowCultLevelJackFrost>();
 
@@ -53,7 +61,11 @@ namespace CupheadBot
 
         public override void UpdateHints(WorldState state, ref TacticalHints hints)
         {
-            if (_jackFrost != null && _jackFrost.gameObject.activeInHierarchy && !_jackFrost.dead)
+            bool wizardAlive = _snowWizard != null && _snowWizard.gameObject.activeInHierarchy && !_snowWizard.dead;
+            bool yetiAlive = _snowYeti != null && _snowYeti.gameObject.activeInHierarchy;
+
+            if (!wizardAlive && !yetiAlive &&
+                _jackFrost != null && _jackFrost.gameObject.activeInHierarchy && !_jackFrost.dead)
             {
                 // The phase 3 pit only activates after the player climbs above -80f onto a platform
                 if (state.PitY > -90000f || state.PlayerPos.y > -100f)
@@ -64,14 +76,13 @@ namespace CupheadBot
                 return;
             }
 
-            if (_snowWizard != null && !_snowWizard.dead &&
-                _snowWizard.state == SnowCultLevelWizard.States.Whale)
+            if (wizardAlive && _snowWizard.state == SnowCultLevelWizard.States.Whale)
             {
                 hints.HasAvoidColumn = true;
                 hints.AvoidX = _snowWizard.transform.position.x;
-                hints.AvoidHalfWidth = 240f;
+                hints.AvoidHalfWidth = 305f;
             }
-            else if (_snowYeti != null && _snowYeti.gameObject.activeInHierarchy)
+            else if (yetiAlive)
             {
                 hints.ClampHazardsToArena = true;
 
@@ -80,6 +91,22 @@ namespace CupheadBot
                     hints.HasAvoidColumn = true;
                     hints.AvoidX = _snowYeti.transform.position.x;
                     hints.AvoidHalfWidth = 200f;
+
+                    bool isDashAnim = false;
+                    if (_snowYeti.animator != null)
+                    {
+                        var info0 = _snowYeti.animator.GetCurrentAnimatorStateInfo(0);
+                        var info1 = (_snowYeti.animator.layerCount > 1)
+                            ? _snowYeti.animator.GetCurrentAnimatorStateInfo(1)
+                            : default(AnimatorStateInfo);
+                        isDashAnim = info0.IsName("Dash") || info1.IsName("DashBall");
+                    }
+
+                    if (isDashAnim && state.PlayerPos.y < state.ArenaGround + 180f)
+                    {
+                        hints.HasJumpTarget = true;
+                        hints.JumpTargetPos = new Vector2(state.PlayerPos.x, state.ArenaGround + 245f);
+                    }
                 }
 
                 for (int i = 0; i < _icePillars.Length; i++)
@@ -97,6 +124,56 @@ namespace CupheadBot
 
         public override void InjectSyntheticHazards(WorldState state)
         {
+            // Wizard Whale drops a 490x300 hitbox below Wizard; inject warning once Wizard drops to y <= 220
+            if (_snowWizard != null && _snowWizard.gameObject.activeInHierarchy && !_snowWizard.dead &&
+                _snowWizard.state == SnowCultLevelWizard.States.Whale && _snowWizard.transform.position.y <= 220f)
+            {
+                bool alreadyActive = false;
+                for (int i = 0; i < state.Hazards.Count; i++)
+                {
+                    if (state.Hazards[i].Name == "WhaleCollision")
+                    {
+                        alreadyActive = true;
+                        break;
+                    }
+                }
+
+                if (!alreadyActive)
+                {
+                    Vector3 c = new Vector3(_snowWizard.transform.position.x, -150f, 0f);
+                    Vector3 sz = new Vector3(496f, 304f, 0f);
+                    var whaleSyn = new TrackedEntity
+                    {
+                        InstanceId = _snowWizard.gameObject.GetInstanceID() ^ 0x6D12A9,
+                        RootInstanceId = _snowWizard.gameObject.GetInstanceID(),
+                        Name = "Syn_WhaleDrop",
+                        Bounds = new Bounds(c, sz),
+                        Velocity = Vector2.zero,
+                        Acceleration = Vector2.zero,
+                        IsHazard = true,
+                        IsSynthetic = true
+                    };
+                    state.Hazards.Add(whaleSyn);
+                    state.AllDebug.Add(whaleSyn);
+                }
+            }
+
+            // Fill in first-frame velocity for Yeti's rolling DashBall so WorldScanner's missing prevPos doesn't read (0,0)
+            if (_snowYeti != null && _snowYeti.gameObject.activeInHierarchy &&
+                _yetiBall != null && _yetiBall.activeInHierarchy && _snowYeti.animator != null &&
+                _snowYeti.animator.layerCount > 1 && _snowYeti.animator.GetCurrentAnimatorStateInfo(1).IsName("DashBall"))
+            {
+                for (int i = 0; i < state.Hazards.Count; i++)
+                {
+                    var hz = state.Hazards[i];
+                    if (hz.Name == "Ball" && hz.Velocity.sqrMagnitude < 100f)
+                    {
+                        hz.Velocity = new Vector2(hz.Bounds.center.x >= 0f ? -1772f : 1772f, 0f);
+                        state.Hazards[i] = hz;
+                    }
+                }
+            }
+
             if (_icePillars.Length == 0) return;
 
             for (int i = 0; i < _icePillars.Length; i++)

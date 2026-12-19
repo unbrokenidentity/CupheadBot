@@ -70,8 +70,6 @@ namespace CupheadBot
                 _prevOrbitAngles.Clear();
             }
 
-            BossHints.Update(state);
-
             _dangerousFloorTimer = Mathf.Max(0f, _dangerousFloorTimer - Time.fixedDeltaTime);
             ScanColliders(state, CupheadLevelCamera.Current);
         }
@@ -262,8 +260,6 @@ namespace CupheadBot
                     state.AllDebug.Add(entity);
             }
 
-            BossHints.InjectSyntheticHazards(state);
-
             bool standingOnGroundCollider = state.Grounded && !IsStandingOnAnyPlatform(state);
             state.HasSolidFloor = state.Grounds.Count > 0 || PlayerScanner.IsNamedGroundActive() || standingOnGroundCollider;
 
@@ -285,7 +281,14 @@ namespace CupheadBot
             bool activePitThreat = state.PitY > -90000f && (!state.HasSolidFloor || state.Platforms.Count > 0 || pitBlocksFloor);
             bool effectiveFloorHazard = state.Platforms.Count > 0 && (sawFloorHazard || _dangerousFloorTimer > 0f);
 
-            state.FloorIsDangerous = BossHints.Current.ForceFloorDangerous || !state.HasSolidFloor || activePitThreat || effectiveFloorHazard;
+            state.FloorIsDangerous = !state.HasSolidFloor || activePitThreat || effectiveFloorHazard;
+
+            // Update boss hints AFTER colliders & floor state are populated so hints see fresh Platforms/Parryables/Hazards
+            BossHints.Update(state);
+            BossHints.InjectSyntheticHazards(state);
+
+            if (BossHints.Current.ForceFloorDangerous)
+                state.FloorIsDangerous = true;
 
             _prevPositions.Clear();
             foreach (var kv in _currPositions)
