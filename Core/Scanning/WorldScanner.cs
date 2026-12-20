@@ -56,7 +56,6 @@ namespace CupheadBot
             typeof(RumRunnersLevelWorm).GetField("groupSpeed2", BindingFlags.Instance | BindingFlags.NonPublic);
 
         private static RumRunnersLevelWorm _cachedRumWorm;
-        private static float _dangerousFloorTimer = 0f;
 
         public static void Scan(WorldState state)
         {
@@ -69,7 +68,6 @@ namespace CupheadBot
 
             if (!PlayerScanner.ScanArenaAndPlayer(state, out bool levelChanged))
             {
-                _dangerousFloorTimer = 0f;
                 _cachedRumWorm = null;
                 BossHints.Update(state);
                 return;
@@ -77,7 +75,6 @@ namespace CupheadBot
 
             if (levelChanged)
             {
-                _dangerousFloorTimer = 0f;
                 _cachedRumWorm = null;
                 _prevPositions.Clear();
                 _prevVelocities.Clear();
@@ -88,7 +85,6 @@ namespace CupheadBot
                 _prevLaserOmegas.Clear();
             }
 
-            _dangerousFloorTimer = Mathf.Max(0f, _dangerousFloorTimer - Time.fixedDeltaTime);
             ScanColliders(state, CupheadLevelCamera.Current);
         }
 
@@ -103,7 +99,8 @@ namespace CupheadBot
             _currLaserOmegas.Clear();
 
             float dt = Mathf.Max(Time.fixedDeltaTime, 0.0001f);
-            bool sawFloorHazard = false;
+            float arenaWidth = Mathf.Max(400f, state.ArenaRight - state.ArenaLeft);
+            bool instantFullFloorHazard = false;
 
             Rect scanRect = cam.CalculateContainsBounds(new Vector2(650f, 400f));
             int count = Physics2D.OverlapBoxNonAlloc(scanRect.center, scanRect.size, 0f, _colliderBuffer);
@@ -143,7 +140,7 @@ namespace CupheadBot
                 if (hasPrevPos)
                 {
                     Vector2 rawVel = (center - prevPos) / dt;
-                    // Reject huge single-frame teleports (>80 px/tick) while allowing 24fps stepped boss animations (e.g. Cactus lunge)
+                    // Reject huge single-frame teleports (>80 px/tick) while allowing 24fps stepped boss animations
                     if (rawVel.sqrMagnitude > 4800f * 4800f)
                     {
                         vel = hasPrevVel ? prevVel : Vector2.zero;
@@ -367,14 +364,14 @@ namespace CupheadBot
                 {
                     state.Hazards.Add(entity);
 
+                    // Instantaneous (no sticky timer) detection only if a stationary hazard covers >60% of the floor
                     if (entity.Bounds.min.y <= state.ArenaGround + 60f &&
                         entity.Bounds.max.y <= state.ArenaGround + 160f &&
-                        entity.Bounds.size.x >= 260f &&
-                        entity.Bounds.min.x < 0f &&
-                        entity.Bounds.max.x > state.ArenaLeft + 220f &&
-                        Mathf.Abs(entity.Velocity.x) < 60f)
+                        entity.Bounds.size.x >= arenaWidth * 0.60f &&
+                        Mathf.Abs(entity.Velocity.x) < 25f &&
+                        Mathf.Abs(entity.Velocity.y) < 25f)
                     {
-                        sawFloorHazard = true;
+                        instantFullFloorHazard = true;
                     }
                 }
 
@@ -384,11 +381,6 @@ namespace CupheadBot
 
             bool standingOnGroundCollider = state.Grounded && !IsStandingOnAnyPlatform(state);
             state.HasSolidFloor = state.Grounds.Count > 0 || PlayerScanner.IsNamedGroundActive() || standingOnGroundCollider;
-
-            if (sawFloorHazard && state.Platforms.Count > 0)
-                _dangerousFloorTimer = 10f;
-            else if (state.Platforms.Count == 0)
-                _dangerousFloorTimer = 0f;
 
             float highestGroundY = -99999f;
             for (int i = 0; i < state.Grounds.Count; i++)
@@ -401,13 +393,14 @@ namespace CupheadBot
 
             bool pitBlocksFloor = state.PitY > -90000f && (highestGroundY <= -90000f || state.PitY >= highestGroundY - 30f);
             bool activePitThreat = state.PitY > -90000f && (!state.HasSolidFloor || state.Platforms.Count > 0 || pitBlocksFloor);
-            bool effectiveFloorHazard = state.Platforms.Count > 0 && (sawFloorHazard || _dangerousFloorTimer > 0f);
+            bool effectiveFloorHazard = state.Platforms.Count > 0 && instantFullFloorHazard;
 
             state.FloorIsDangerous = !state.HasSolidFloor || activePitThreat || effectiveFloorHazard;
 
             // Update boss hints AFTER colliders & floor state are populated so hints see fresh Platforms/Parryables/Hazards
             BossHints.Update(state);
             BossHints.InjectSyntheticHazards(state);
+            BossHints.PostProcessEntities(state);
 
             if (BossHints.Current.ForceFloorDangerous)
                 state.FloorIsDangerous = true;

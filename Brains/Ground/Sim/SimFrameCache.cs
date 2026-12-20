@@ -158,22 +158,16 @@ namespace CupheadBot
                 float ay = haz.Acceleration.y;
 
                 bool isLargeBoss = !haz.IsExactProjectile && (hSize.x >= 140f || hSize.y >= 180f);
-                bool isFastRollingBall = isLargeBoss && (Mathf.Abs(vx) >= 600f || Mathf.Abs(vy) >= 600f);
                 bool isFastBossMove = isLargeBoss && (Mathf.Abs(vx) >= 200f || Mathf.Abs(vy) >= 200f);
                 bool isChargingOrFast = Mathf.Abs(vx) > 150f || (!isLargeBoss && Mathf.Abs(ax) > 250f);
                 bool smokeWide = hSize.x >= 120f || hSize.y >= 200f ||
                                  (state.FloorIsDangerous && hMin.y <= state.ArenaGround + 90f && hSize.y >= 80f);
 
-                bool clampGround = !haz.IsOrbiting && state.HasSolidFloor && !state.FloorIsDangerous &&
-                                   (ay < -200f || (!haz.IsExactProjectile && vy < -250f)) &&
-                                   baseCenter.y >= state.ArenaGround;
+                bool clampGround = haz.StopAtGroundY ||
+                                   (!haz.IsOrbiting && state.HasSolidFloor && !state.FloorIsDangerous &&
+                                    (ay < -200f || (!haz.IsExactProjectile && vy < -250f)) &&
+                                    baseCenter.y >= state.ArenaGround);
                 bool freezeXOnGround = !haz.IsExactProjectile && clampGround;
-                bool isFallingChessPawn = state.IsChessBoss && freezeXOnGround && hSize.y >= 120f && vy < -300f;
-
-                float chessRunDir = 0f;
-                bool isWaitingChessPawn = false;
-                bool isChessPawn = state.IsChessBoss &&
-                    BossHints.TryGetChessPawnRunDir(haz.RootInstanceId, state.PlayerPos.x, state.ArenaGround, out chessRunDir, out isWaitingChessPawn);
 
                 byte shape = haz.IsCircle ? (byte)1 : (haz.IsObb ? (byte)2 : (byte)0);
                 float halfX = (shape == 2) ? haz.ObbHalfSize.x : (shape == 1 ? haz.CircleRadius : hExt.x);
@@ -187,21 +181,32 @@ namespace CupheadBot
                     boundY = Mathf.Abs(sin) * halfX + Mathf.Abs(cos) * halfY;
                 }
 
-                float minGroundY = isFallingChessPawn ? (state.ArenaGround + 109f) : (state.ArenaGround + hExt.y);
-                float landedHalfY = isFallingChessPawn ? 122f : halfY;
+                float minGroundY = (haz.GroundStopCenterY != 0f) ? haz.GroundStopCenterY : (state.ArenaGround + hExt.y);
+                float landedHalfY = (haz.GroundLandedHalfY > 0f) ? haz.GroundLandedHalfY : halfY;
+                bool overrideLandedShape = haz.GroundLandedHalfY > 0f;
                 bool hasLanded = false;
                 float landedX = baseCenter.x;
                 float landedTime = 0f;
 
+                bool hintClampArena = BossHints.Current.ClampHazardsToArena && !haz.IsExactProjectile && isChargingOrFast && haz.MaxVelPredictT >= 0f;
+                bool useClampX = haz.ClampToArenaX || hintClampArena;
+
                 for (int t = 0; t < GroundManeuvers.Horizon; t++)
                 {
                     float nextT = (t + 1) * dt;
-                    float velT = isFastRollingBall
+                    float velT = (haz.MaxVelPredictT < 0f)
                         ? nextT
-                        : (isFastBossMove ? Mathf.Min(nextT, 0.42f) : (isLargeBoss ? Mathf.Min(nextT, 0.18f) : nextT));
-                    float accT = haz.IsExactProjectile
+                        : (haz.MaxVelPredictT > 0f
+                            ? Mathf.Min(nextT, haz.MaxVelPredictT)
+                            : (isFastBossMove ? Mathf.Min(nextT, 0.42f) : (isLargeBoss ? Mathf.Min(nextT, 0.18f) : nextT)));
+
+                    float accT = (haz.MaxAccPredictT < 0f)
                         ? nextT
-                        : ((isLargeBoss && !isFastRollingBall) ? Mathf.Min(nextT, 0.12f) : (isChargingOrFast ? Mathf.Min(nextT, 0.35f) : Mathf.Min(nextT, 0.20f)));
+                        : (haz.MaxAccPredictT > 0f
+                            ? Mathf.Min(nextT, haz.MaxAccPredictT)
+                            : (haz.IsExactProjectile
+                                ? nextT
+                                : (isLargeBoss ? Mathf.Min(nextT, 0.12f) : (isChargingOrFast ? Mathf.Min(nextT, 0.35f) : Mathf.Min(nextT, 0.20f)))));
                     float accHalfT2 = 0.5f * accT * accT;
 
                     float cx, cy;
@@ -229,30 +234,32 @@ namespace CupheadBot
                     }
                     else if (hasLanded)
                     {
-                        float sinceLand = Mathf.Max(0f, nextT - landedTime - 0.08f);
-                        cx = isFallingChessPawn && isChessPawn
-                            ? landedX + chessRunDir * 845f * sinceLand
-                            : landedX;
+                        float sinceLand = Mathf.Max(0f, nextT - landedTime - haz.PostLandDelay);
+                        cx = landedX + haz.PostLandVelX * sinceLand;
                         cy = minGroundY;
                         curHalfY = landedHalfY;
-                        curBoundY = isFallingChessPawn ? landedHalfY : boundY;
-                        if (isFallingChessPawn) curShape = 0;
+                        curBoundY = overrideLandedShape ? landedHalfY : boundY;
+                        if (overrideLandedShape) curShape = 0;
                     }
                     else
                     {
                         cx = baseCenter.x + vx * velT + ax * accHalfT2;
                         cy = baseCenter.y + vy * velT + ay * accHalfT2;
-                        if (state.IsChessBoss && isChargingOrFast)
+
+                        if (useClampX)
                         {
-                            cx = Mathf.Clamp(cx, state.ArenaLeft - 60f, state.ArenaRight + 60f);
-                        }
-                        else if (BossHints.Current.ClampHazardsToArena && !haz.IsExactProjectile && isChargingOrFast && !isFastRollingBall)
-                        {
-                            float pad = Mathf.Max(0f, hExt.x - 20f);
-                            float minX = state.ArenaLeft + pad;
-                            float maxX = state.ArenaRight - pad;
-                            if (minX <= maxX)
-                                cx = Mathf.Clamp(cx, minX, maxX);
+                            if (haz.ClampToArenaX && !haz.ClampPadFromExtents)
+                            {
+                                cx = Mathf.Clamp(cx, state.ArenaLeft - haz.ClampPadX, state.ArenaRight + haz.ClampPadX);
+                            }
+                            else
+                            {
+                                float pad = Mathf.Max(0f, hExt.x - 20f);
+                                float minX = state.ArenaLeft + pad;
+                                float maxX = state.ArenaRight - pad;
+                                if (minX <= maxX)
+                                    cx = Mathf.Clamp(cx, minX, maxX);
+                            }
                         }
 
                         if (clampGround && cy < minGroundY)
@@ -264,14 +271,16 @@ namespace CupheadBot
                                 landedX = cx;
                                 landedTime = nextT;
                                 curHalfY = landedHalfY;
-                                curBoundY = isFallingChessPawn ? landedHalfY : boundY;
-                                if (isFallingChessPawn) curShape = 0;
+                                curBoundY = overrideLandedShape ? landedHalfY : boundY;
+                                if (overrideLandedShape) curShape = 0;
                             }
                         }
                     }
 
                     float uncertainty = (haz.IsExactProjectile || haz.IsSynthetic) ? 0f : (16f * nextT);
-                    float extraX = isWaitingChessPawn ? Mathf.Min(260f, 845f * Mathf.Max(0f, nextT - 0.06f)) : 0f;
+                    float extraX = (haz.ExpandXMax > 0f)
+                        ? Mathf.Min(haz.ExpandXMax, haz.ExpandXSpeed * Mathf.Max(0f, nextT - haz.ExpandXDelay))
+                        : 0f;
 
                     Hazards[t * HazardCount + h] = new BakedHazard
                     {

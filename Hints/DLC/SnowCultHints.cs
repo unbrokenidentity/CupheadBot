@@ -158,22 +158,6 @@ namespace CupheadBot
                 }
             }
 
-            // Fill in first-frame velocity for Yeti's rolling DashBall so WorldScanner's missing prevPos doesn't read (0,0)
-            if (_snowYeti != null && _snowYeti.gameObject.activeInHierarchy &&
-                _yetiBall != null && _yetiBall.activeInHierarchy && _snowYeti.animator != null &&
-                _snowYeti.animator.layerCount > 1 && _snowYeti.animator.GetCurrentAnimatorStateInfo(1).IsName("DashBall"))
-            {
-                for (int i = 0; i < state.Hazards.Count; i++)
-                {
-                    var hz = state.Hazards[i];
-                    if (hz.Name == "Ball" && hz.Velocity.sqrMagnitude < 100f)
-                    {
-                        hz.Velocity = new Vector2(hz.Bounds.center.x >= 0f ? -1772f : 1772f, 0f);
-                        state.Hazards[i] = hz;
-                    }
-                }
-            }
-
             if (_icePillars.Length == 0) return;
 
             for (int i = 0; i < _icePillars.Length; i++)
@@ -197,6 +181,31 @@ namespace CupheadBot
                 };
                 state.Hazards.Add(syn);
                 state.AllDebug.Add(syn);
+            }
+        }
+
+        public override void PostProcessEntities(WorldState state)
+        {
+            bool yetiBallActive = _snowYeti != null && _snowYeti.gameObject.activeInHierarchy &&
+                                  _yetiBall != null && _yetiBall.activeInHierarchy && _snowYeti.animator != null &&
+                                  _snowYeti.animator.layerCount > 1 && _snowYeti.animator.GetCurrentAnimatorStateInfo(1).IsName("DashBall");
+
+            for (int i = 0; i < state.Hazards.Count; i++)
+            {
+                var hz = state.Hazards[i];
+                if (hz.Name == "Ball")
+                {
+                    if (yetiBallActive && hz.Velocity.sqrMagnitude < 100f)
+                        hz.Velocity = new Vector2(hz.Bounds.center.x >= 0f ? -1772f : 1772f, 0f);
+
+                    if (Mathf.Abs(hz.Velocity.x) >= 600f || Mathf.Abs(hz.Velocity.y) >= 600f)
+                    {
+                        hz.MaxVelPredictT = -1f;
+                        hz.MaxAccPredictT = -1f;
+                        hz.ClampToArenaX = false;
+                    }
+                    state.Hazards[i] = hz;
+                }
             }
         }
 

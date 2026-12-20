@@ -13,7 +13,15 @@ namespace CupheadBot
         public bool PreferDuck;
         public bool HoldFire;
         public bool ForceFloorDangerous;
+        public bool FloorTouchIsHazard;
         public bool ClampHazardsToArena;
+
+        // Per-boss GroundScorer overrides (0 = use default)
+        public float WallMarginOverride;
+        public float WallPenaltyScale;
+        public float PreemptJumpDist;
+        public float MinParryWallDist;
+        public bool PreferParries;
 
         public bool HasPendingParrySwitch;
         public Vector2 PendingParrySwitchPos;
@@ -163,6 +171,8 @@ namespace CupheadBot
         public abstract void UpdateHints(WorldState state, ref TacticalHints hints);
 
         public virtual void InjectSyntheticHazards(WorldState state) { }
+
+        public virtual void PostProcessEntities(WorldState state) { }
 
         public virtual bool IsPlatformDying(WorldState state, TrackedEntity plat) => false;
     }

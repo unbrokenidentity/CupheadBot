@@ -27,6 +27,21 @@ namespace CupheadBot
         public float OrbitAngleRad;
         public float OrbitOmegaRad;
 
+        // Generic kinematics overrides set by BossHints (0 = default heuristic, < 0 = uncapped)
+        public float MaxVelPredictT;
+        public float MaxAccPredictT;
+        public bool ClampToArenaX;
+        public float ClampPadX;
+        public bool ClampPadFromExtents;
+        public bool StopAtGroundY;
+        public float GroundStopCenterY;
+        public float GroundLandedHalfY;
+        public float PostLandVelX;
+        public float PostLandDelay;
+        public float ExpandXSpeed;
+        public float ExpandXMax;
+        public float ExpandXDelay;
+
         public bool IsHazard;
         public bool IsParryable;
         public bool IsParrySwitch;

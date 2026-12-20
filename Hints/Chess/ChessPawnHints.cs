@@ -26,6 +26,10 @@ namespace CupheadBot
         public override void UpdateHints(WorldState state, ref TacticalHints hints)
         {
             hints.ChessParryFromAboveOnly = true;
+            hints.WallMarginOverride = 290f;
+            hints.WallPenaltyScale = 1.4f;
+            hints.PreemptJumpDist = 125f;
+            hints.MinParryWallDist = 160f;
         }
 
         public override void InjectSyntheticHazards(WorldState state)
@@ -57,6 +61,8 @@ namespace CupheadBot
                             Bounds = new Bounds(c, sz),
                             Velocity = new Vector2(runSpd, 0f),
                             Acceleration = Vector2.zero,
+                            ClampToArenaX = true,
+                            ClampPadX = 60f,
                             IsHazard = true,
                             IsSynthetic = true
                         };
@@ -67,27 +73,43 @@ namespace CupheadBot
             }
         }
 
-        public bool IsPawnWaitingOnFloor(int rootInstanceId, float arenaGround, out float pawnX)
+        public override void PostProcessEntities(WorldState state)
         {
-            pawnX = 0f;
-            for (int i = 0; i < _chessPawns.Length; i++)
+            for (int i = 0; i < state.Hazards.Count; i++)
             {
-                var p = _chessPawns[i];
-                if (p == null) continue;
-                if (p.gameObject.GetInstanceID() == rootInstanceId)
+                var hz = state.Hazards[i];
+                bool isFast = Mathf.Abs(hz.Velocity.x) > 150f || Mathf.Abs(hz.Acceleration.x) > 250f;
+                if (isFast)
                 {
-                    if (p.inUse && Mathf.Abs(p.speed) < 1f && p.transform.position.y < arenaGround + 120f)
-                    {
-                        pawnX = p.transform.position.x;
-                        return true;
-                    }
-                    return false;
+                    hz.ClampToArenaX = true;
+                    hz.ClampPadX = 60f;
                 }
+
+                if (TryGetPawnRunDir(hz.RootInstanceId, state.PlayerPos.x, state.ArenaGround, out float runDir, out bool isWaiting))
+                {
+                    if (!hz.IsExactProjectile && hz.Bounds.size.y >= 120f && hz.Velocity.y < -300f &&
+                        hz.Bounds.center.y >= state.ArenaGround)
+                    {
+                        hz.StopAtGroundY = true;
+                        hz.GroundStopCenterY = state.ArenaGround + 109f;
+                        hz.GroundLandedHalfY = 122f;
+                        hz.PostLandVelX = runDir * 845f;
+                        hz.PostLandDelay = 0.08f;
+                    }
+
+                    if (isWaiting)
+                    {
+                        hz.ExpandXSpeed = 845f;
+                        hz.ExpandXMax = 260f;
+                        hz.ExpandXDelay = 0.06f;
+                    }
+                }
+
+                state.Hazards[i] = hz;
             }
-            return false;
         }
 
-        public bool TryGetPawnRunDir(
+        private bool TryGetPawnRunDir(
             int rootInstanceId, float playerX, float arenaGround, out float dirToPlayer, out bool isWaitingOnFloor)
         {
             dirToPlayer = 0f;

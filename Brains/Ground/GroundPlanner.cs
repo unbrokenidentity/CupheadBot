@@ -200,9 +200,8 @@ namespace CupheadBot
             Array.Clear(_usedRootCount, 0, _usedRootCount.Length);
             Array.Clear(_pickedCand, 0, candCount);
             int count = 0;
-            int distinctLimit = Math.Min(limit, 7);
 
-            while (count < distinctLimit && count < candCount)
+            while (count < limit && count < candCount)
             {
                 int bestIdx = -1;
                 float bestScore = float.NegativeInfinity;

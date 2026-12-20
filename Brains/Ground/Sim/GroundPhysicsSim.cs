@@ -209,7 +209,7 @@ namespace CupheadBot
 
             bool canLandOnSolidFloor = state.HasSolidFloor &&
                 (!state.FloorIsDangerous ||
-                 (!state.IsChessBoss && state.Platforms.Count > 0 && (state.PitY <= -90000f || state.ArenaGround > state.PitY + 20f)));
+                 (!BossHints.Current.FloorTouchIsHazard && state.Platforms.Count > 0 && (state.PitY <= -90000f || state.ArenaGround > state.PitY + 20f)));
 
             if (canLandOnSolidFloor && vy <= 0f)
             {

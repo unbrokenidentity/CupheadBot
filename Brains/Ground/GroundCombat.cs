@@ -24,15 +24,17 @@ namespace CupheadBot
             out bool super,
             out bool switchWeapon)
         {
-            shoot = true;
+            shoot = !BossHints.Current.HoldFire;
             lockAim = false;
             super = false;
             switchWeapon = false;
 
             if (_switchCooldown > 0) _switchCooldown--;
 
-            if (state.IsChessBoss || state.Targets.Count == 0)
+            if (BossHints.Current.HoldFire || state.IsChessBoss || state.Targets.Count == 0)
             {
+                _chargeTicks = 0;
+                _releaseTicks = 0;
                 _wasSwitchPressed = false;
                 return;
             }

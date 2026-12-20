@@ -1,4 +1,6 @@
 ﻿using System.Collections.Generic;
+using System.Reflection;
+using UnityEngine;
 
 namespace CupheadBot
 {
@@ -87,6 +89,8 @@ namespace CupheadBot
                 _refreshCooldown = 0;
                 ClearAllRefs();
                 _modules.TryGetValue(level.CurrentLevel, out _activeModule);
+                if (_activeModule != null)
+                    ValidateModuleReflection(_activeModule);
             }
 
             if (_activeModule == null)
@@ -115,15 +119,10 @@ namespace CupheadBot
             _activeModule.InjectSyntheticHazards(state);
         }
 
-        public static bool IsChessPawnWaitingOnFloor(int rootInstanceId, float arenaGround, out float pawnX)
+        public static void PostProcessEntities(WorldState state)
         {
-            return _chessPawnHints.IsPawnWaitingOnFloor(rootInstanceId, arenaGround, out pawnX);
-        }
-
-        public static bool TryGetChessPawnRunDir(
-            int rootInstanceId, float playerX, float arenaGround, out float dirToPlayer, out bool isWaitingOnFloor)
-        {
-            return _chessPawnHints.TryGetPawnRunDir(rootInstanceId, playerX, arenaGround, out dirToPlayer, out isWaitingOnFloor);
+            if (Level.Current == null || _activeModule == null) return;
+            _activeModule.PostProcessEntities(state);
         }
 
         public static bool IsPlatformDying(WorldState state, int platIdx)
@@ -138,6 +137,19 @@ namespace CupheadBot
         {
             foreach (var module in _modules.Values)
                 module.ClearRefs();
+        }
+
+        private static void ValidateModuleReflection(BossHintModule module)
+        {
+            var type = module.GetType();
+            var fields = type.GetFields(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+            for (int i = 0; i < fields.Length; i++)
+            {
+                if (fields[i].FieldType == typeof(FieldInfo) && fields[i].GetValue(null) == null)
+                {
+                    UnityEngine.Debug.LogWarning("[CupheadBot] Null FieldInfo '" + fields[i].Name + "' in " + type.Name);
+                }
+            }
         }
     }
 }

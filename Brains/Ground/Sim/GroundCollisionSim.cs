@@ -152,9 +152,11 @@ namespace CupheadBot
                 }
                 else if (pdx < parry.ExtX + 38f && pdy < parry.ExtY + 38f)
                 {
-                    s.TouchedParry = true;
-                    if (state.IsChessBoss && s.ParriedRootId != parry.RootInstanceId)
+                    if (s.ParriedRootId != parry.RootInstanceId)
+                    {
+                        s.TouchedParry = true;
                         ApplyParryBounce(state, ref s, parry.RootInstanceId);
+                    }
                     break;
                 }
             }

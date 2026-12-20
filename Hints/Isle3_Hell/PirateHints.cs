@@ -57,7 +57,7 @@ namespace CupheadBot
 
                     object beamVal = _beamField?.GetValue(_boat);
                     if (IsBeamActive(beamVal))
-                        hints.PreferLowPlatforms = true;
+                        hints.PreferDuck = true;
                 }
             }
         }

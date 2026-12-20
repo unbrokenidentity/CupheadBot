@@ -115,17 +115,21 @@ namespace CupheadBot
 
         private static void AppendHintsSummary(StringBuilder sb, in TacticalHints h)
         {
-            if (!h.HasPreferredX && !h.HasSafeBounds && !h.PreferHighPlatforms && !h.PreferLowPlatforms &&
-                !h.ForceFloorDangerous && !h.HasJumpTarget && h.AvoidColumnCount == 0 && h.AvoidPlaneYCount == 0)
+            if (!h.HasPreferredX && !h.HasPreferredY && !h.HasSafeBounds && !h.PreferHighPlatforms &&
+                !h.PreferLowPlatforms && !h.PreferDuck && !h.HoldFire && !h.ForceFloorDangerous &&
+                !h.HasJumpTarget && h.AvoidColumnCount == 0 && h.AvoidPlaneYCount == 0)
             {
                 return;
             }
 
             sb.Append("   Hints:");
             if (h.HasPreferredX) sb.AppendFormat(" PrefX={0:0}", h.PreferredX);
+            if (h.HasPreferredY) sb.AppendFormat(" PrefY={0:0}", h.PreferredY);
             if (h.HasSafeBounds) sb.AppendFormat(" Safe=[{0:0}..{1:0}]", h.SafeLeft, h.SafeRight);
             if (h.PreferHighPlatforms) sb.Append(" High=1");
             if (h.PreferLowPlatforms) sb.Append(" Low=1");
+            if (h.PreferDuck) sb.Append(" Duck=1");
+            if (h.HoldFire) sb.Append(" HoldFire=1");
             if (h.ForceFloorDangerous) sb.Append(" ForceDanger=1");
             if (h.HasJumpTarget) sb.AppendFormat(" JmpTgt=({0:0},{1:0})", h.JumpTargetPos.x, h.JumpTargetPos.y);
             for (int i = 0; i < h.AvoidColumnCount; i++)

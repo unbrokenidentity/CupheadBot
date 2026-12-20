@@ -30,6 +30,7 @@ namespace CupheadBot
             {
                 // Touching the floor after starting the parry chain fails the trial and triggers an attack
                 hints.ForceFloorDangerous = true;
+                hints.FloorTouchIsHazard = true;
             }
 
             if (state.Parryables.Count > 0)
