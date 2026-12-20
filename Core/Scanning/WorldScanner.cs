@@ -21,6 +21,10 @@ namespace CupheadBot
         private static readonly Dictionary<int, Vector2> _currRootVels = new Dictionary<int, Vector2>(64);
         private static readonly Dictionary<int, float> _prevOrbitAngles = new Dictionary<int, float>(64);
         private static readonly Dictionary<int, float> _currOrbitAngles = new Dictionary<int, float>(64);
+        private static readonly Dictionary<int, float> _prevLaserAngles = new Dictionary<int, float>(16);
+        private static readonly Dictionary<int, float> _currLaserAngles = new Dictionary<int, float>(16);
+        private static readonly Dictionary<int, float> _prevLaserOmegas = new Dictionary<int, float>(16);
+        private static readonly Dictionary<int, float> _currLaserOmegas = new Dictionary<int, float>(16);
 
         private static readonly Dictionary<Type, FieldInfo[]> _dealerFieldsCache = new Dictionary<Type, FieldInfo[]>();
         private static readonly FieldInfo _damageTypesField =
@@ -68,6 +72,8 @@ namespace CupheadBot
                 _prevRootPositions.Clear();
                 _prevRootVels.Clear();
                 _prevOrbitAngles.Clear();
+                _prevLaserAngles.Clear();
+                _prevLaserOmegas.Clear();
             }
 
             _dangerousFloorTimer = Mathf.Max(0f, _dangerousFloorTimer - Time.fixedDeltaTime);
@@ -81,6 +87,8 @@ namespace CupheadBot
             _currRootPositions.Clear();
             _currRootVels.Clear();
             _currOrbitAngles.Clear();
+            _currLaserAngles.Clear();
+            _currLaserOmegas.Clear();
 
             float dt = Mathf.Max(Time.fixedDeltaTime, 0.0001f);
             bool sawFloorHazard = false;
@@ -225,6 +233,52 @@ namespace CupheadBot
                         entity.Acceleration = Vector2.zero;
                     }
 
+                    var grammoLaser = col.GetComponentInParent<RumRunnersLevelLaser>();
+                    var boxCol = col as BoxCollider2D;
+                    if (grammoLaser != null && boxCol != null)
+                    {
+                        Vector3 lossy = col.transform.lossyScale;
+                        Vector2 half = new Vector2(
+                            Mathf.Abs(boxCol.size.x * lossy.x) * 0.5f,
+                            Mathf.Abs(boxCol.size.y * lossy.y) * 0.5f);
+                        Vector2 boxCenter = col.transform.TransformPoint(boxCol.offset);
+                        float angleDeg = col.transform.eulerAngles.z;
+
+                        entity.IsObb = true;
+                        entity.ObbCenter = boxCenter;
+                        entity.ObbHalfSize = half;
+                        entity.ObbAngleRad = angleDeg * Mathf.Deg2Rad;
+
+                        Vector2 pivot = grammoLaser.transform.position;
+                        Vector2 rel = boxCenter - pivot;
+                        if (rel.sqrMagnitude < 100f && grammoLaser.transform.parent != null)
+                        {
+                            pivot = grammoLaser.transform.parent.position;
+                            rel = boxCenter - pivot;
+                        }
+
+                        float radius = rel.magnitude;
+                        _currLaserAngles[id] = angleDeg;
+
+                        if (radius > 20f && _prevLaserAngles.TryGetValue(id, out float prevAngleDeg))
+                        {
+                            float rawOmega = (Mathf.DeltaAngle(prevAngleDeg, angleDeg) / dt) * Mathf.Deg2Rad;
+                            float omega = _prevLaserOmegas.TryGetValue(id, out float prevOmega)
+                                ? Mathf.Lerp(prevOmega, rawOmega, 0.5f)
+                                : rawOmega;
+                            _currLaserOmegas[id] = omega;
+
+                            entity.IsOrbiting = true;
+                            entity.OrbitRootPos = pivot;
+                            entity.OrbitRootVel = Vector2.zero;
+                            entity.OrbitRadius = radius;
+                            entity.OrbitAngleRad = Mathf.Atan2(rel.y, rel.x);
+                            entity.OrbitOmegaRad = omega;
+                            entity.IsExactProjectile = true;
+                            entity.Acceleration = Vector2.zero;
+                        }
+                    }
+
                     var parrySwitch = col.GetComponentInParent<ParrySwitch>();
                     if (parrySwitch != null && parrySwitch.enabled && parrySwitch.IsParryable)
                     {
@@ -326,6 +380,14 @@ namespace CupheadBot
             _prevOrbitAngles.Clear();
             foreach (var kv in _currOrbitAngles)
                 _prevOrbitAngles[kv.Key] = kv.Value;
+
+            _prevLaserAngles.Clear();
+            foreach (var kv in _currLaserAngles)
+                _prevLaserAngles[kv.Key] = kv.Value;
+
+            _prevLaserOmegas.Clear();
+            foreach (var kv in _currLaserOmegas)
+                _prevLaserOmegas[kv.Key] = kv.Value;
         }
     }
 }

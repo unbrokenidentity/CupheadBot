@@ -164,7 +164,7 @@ namespace CupheadBot
                 bool smokeWide = hSize.x >= 120f || hSize.y >= 200f ||
                                  (state.FloorIsDangerous && hMin.y <= state.ArenaGround + 90f && hSize.y >= 80f);
 
-                bool clampGround = state.HasSolidFloor && !state.FloorIsDangerous &&
+                bool clampGround = !haz.IsOrbiting && state.HasSolidFloor && !state.FloorIsDangerous &&
                                    (ay < -200f || (!haz.IsExactProjectile && vy < -250f)) &&
                                    baseCenter.y >= state.ArenaGround;
                 bool freezeXOnGround = !haz.IsExactProjectile && clampGround;
@@ -206,10 +206,28 @@ namespace CupheadBot
 
                     float cx, cy;
                     float curHalfY = halfY;
+                    float curBoundX = boundX;
                     float curBoundY = boundY;
+                    float curCos = cos;
+                    float curSin = sin;
                     byte curShape = shape;
 
-                    if (hasLanded)
+                    if (haz.IsOrbiting)
+                    {
+                        float dAngle = haz.OrbitOmegaRad * nextT;
+                        float orbitAng = haz.OrbitAngleRad + dAngle;
+                        cx = haz.OrbitRootPos.x + haz.OrbitRootVel.x * nextT + Mathf.Cos(orbitAng) * haz.OrbitRadius;
+                        cy = haz.OrbitRootPos.y + haz.OrbitRootVel.y * nextT + Mathf.Sin(orbitAng) * haz.OrbitRadius;
+                        if (shape == 2)
+                        {
+                            float curAngle = haz.ObbAngleRad + dAngle;
+                            curCos = Mathf.Cos(curAngle);
+                            curSin = Mathf.Sin(curAngle);
+                            curBoundX = Mathf.Abs(curCos) * halfX + Mathf.Abs(curSin) * halfY;
+                            curBoundY = Mathf.Abs(curSin) * halfX + Mathf.Abs(curCos) * halfY;
+                        }
+                    }
+                    else if (hasLanded)
                     {
                         float sinceLand = Mathf.Max(0f, nextT - landedTime - 0.08f);
                         cx = isFallingChessPawn && isChessPawn
@@ -262,10 +280,10 @@ namespace CupheadBot
                         CenterY = cy,
                         HalfX = halfX,
                         HalfY = curHalfY,
-                        BoundHalfX = boundX + uncertainty + extraX,
+                        BoundHalfX = curBoundX + uncertainty + extraX,
                         BoundHalfY = curBoundY + uncertainty,
-                        Cos = cos,
-                        Sin = sin,
+                        Cos = curCos,
+                        Sin = curSin,
                         Uncertainty = uncertainty,
                         Shape = curShape,
                         SmokeWide = smokeWide
