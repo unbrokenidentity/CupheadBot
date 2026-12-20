@@ -73,6 +73,14 @@ namespace CupheadBot
                 return;
             }
 
+            if (proj is FlowerLevelPollenProjectile pollen)
+            {
+                entity.IsExactProjectile = true;
+                entity.Velocity = (Vector2)(pollen.transform.right * pollen.Speed);
+                entity.Acceleration = Vector2.zero;
+                return;
+            }
+
             // Must be checked before BasicProjectile because BasicSineProjectile inherits from it
             if (proj is BasicSineProjectile sine)
             {

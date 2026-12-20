@@ -119,7 +119,7 @@ namespace CupheadBot
                         BakedPlatform plat = SimFrameCache.Plats[p];
                         float dx = plat.VelX * nextT;
                         float dy = plat.VelY * platYT;
-                        if (s.Pos.x >= plat.MinX + dx - 18f && s.Pos.x <= plat.MaxX + dx + 18f &&
+                        if (s.Pos.x >= plat.MinX + dx - 24.5f && s.Pos.x <= plat.MaxX + dx + 24.5f &&
                             s.Pos.y >= plat.TopY + dy - 40f)
                         {
                             overAnyPlat = true;

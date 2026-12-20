@@ -5,7 +5,7 @@ namespace CupheadBot
 {
     internal static class GroundCollisionSim
     {
-        private const float SafetyPad = 8f;
+        private const float SafetyPad = 2f;
 
         public static void EvaluateTick(
             WorldState state,

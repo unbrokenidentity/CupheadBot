@@ -80,6 +80,11 @@ namespace CupheadBot
             }
             else
             {
+                if (BossHints.Current.PreferLowPlatforms)
+                {
+                    if (s.Grounded && s.PlatIdx < 0) score += 350f;
+                    else if (s.Grounded && s.PlatIdx >= 0) score -= 250f;
+                }
                 score -= Mathf.Abs(s.Pos.x - ctx.IdealInterX) * 0.25f;
             }
 
@@ -180,6 +185,11 @@ namespace CupheadBot
                 score += (res.EndPos.y - state.ArenaGround) * 5.0f;
                 if (res.EndOnPlatform)
                     score += (res.EndPos.y > state.PlayerPos.y + 20f) ? 4500f : 2200f;
+                if (GroundManeuvers.IsJump(rootMan) && !res.AnyHit && !res.EndFallingOverDanger &&
+                    ((res.EndOnPlatform && res.EndPos.y > state.PlayerPos.y + 20f) || state.PlayerPos.y < lowestPlatY - 15f))
+                {
+                    score += 180f;
+                }
                 score -= Mathf.Abs(res.EndPos.x - bestSafePlatX) * 1.2f;
             }
             else if (state.FloorIsDangerous && (_cachedPlatCount > 0 || ctx.SeekSwitchOverDanger))
@@ -241,7 +251,14 @@ namespace CupheadBot
             }
             else
             {
-                if (_cachedPlatCount >= 2 && res.EndOnPlatform)
+                if (BossHints.Current.PreferLowPlatforms)
+                {
+                    if (res.EndGrounded && !res.EndOnPlatform)
+                        score += 700f;
+                    else if (res.EndOnPlatform)
+                        score -= 450f;
+                }
+                else if (_cachedPlatCount >= 2 && res.EndOnPlatform)
                 {
                     score += 220f;
                     if (IsPlatformDyingCached(res.EndPlatIdx))
@@ -307,8 +324,9 @@ namespace CupheadBot
                 score += 450f;
             }
 
+            bool climbingNow = BossHints.Current.PreferHighPlatforms && _cachedPlatCount > 0 && state.PlayerPos.y < lowestPlatY - 15f;
             if ((!ctx.SeekSwitchOverDanger || Mathf.Abs(state.PlayerPos.x - ctx.ParrySwitchPos.x) <= 40f) &&
-                !BossHints.Current.HasJumpTarget)
+                !BossHints.Current.HasJumpTarget && !climbingNow)
             {
                 if (rootMan == GroundManeuver.Stand) score += 25f;
                 else if (rootMan == GroundManeuver.Duck) score += 10f;

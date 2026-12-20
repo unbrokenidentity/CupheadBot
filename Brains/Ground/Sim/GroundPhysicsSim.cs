@@ -44,7 +44,7 @@ namespace CupheadBot
                 s.Pos.x += p.VelX * dt;
                 s.Pos.y += pVelY * dt;
                 float dx = p.VelX * futureT;
-                if (s.Pos.x < p.MinX + dx - 8f || s.Pos.x > p.MaxX + dx + 8f)
+                if (s.Pos.x < p.MinX + dx - 24.5f || s.Pos.x > p.MaxX + dx + 24.5f)
                 {
                     s.Grounded = false;
                     s.PlatIdx = -1;
@@ -190,8 +190,8 @@ namespace CupheadBot
                     float dy = plat.VelY * platYT;
                     float top = plat.TopY + dy;
 
-                    if (s.Pos.x >= plat.MinX + dx - 8f && s.Pos.x <= plat.MaxX + dx + 8f &&
-                        prevPosY >= top - 12f && s.Pos.y <= top)
+                    if (s.Pos.x >= plat.MinX + dx - 24.5f && s.Pos.x <= plat.MaxX + dx + 24.5f &&
+                        prevPosY >= top - 12f && s.Pos.y >= top - 19.5f && s.Pos.y <= top)
                     {
                         s.Pos.y = top;
                         LandReset(ref s, p);
@@ -258,7 +258,7 @@ namespace CupheadBot
                 BakedPlatform plat = SimFrameCache.Plats[p];
                 float dx = plat.VelX * endT;
                 float dy = plat.VelY * platYT;
-                if (pos.x >= plat.MinX + dx - 8f && pos.x <= plat.MaxX + dx + 8f && plat.TopY + dy <= pos.y + 15f)
+                if (pos.x >= plat.MinX + dx - 24.5f && pos.x <= plat.MaxX + dx + 24.5f && plat.TopY + dy <= pos.y + 15f)
                     return false;
             }
             return true;

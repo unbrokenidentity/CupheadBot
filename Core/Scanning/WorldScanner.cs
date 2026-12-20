@@ -185,7 +185,13 @@ namespace CupheadBot
                         continue;
                 }
 
-                var receiver = col.GetComponentInParent<DamageReceiver>();
+                var receiver = col.GetComponent<DamageReceiver>();
+                if (receiver == null)
+                {
+                    var receiverChild = col.GetComponent<DamageReceiverChild>();
+                    if (receiverChild != null)
+                        receiver = receiverChild.Receiver;
+                }
                 if (receiver != null && receiver.enabled &&
                     (receiver.type == DamageReceiver.Type.Enemy || receiver.type == DamageReceiver.Type.Other))
                 {
@@ -249,7 +255,9 @@ namespace CupheadBot
                     state.Hazards.Add(entity);
 
                     if (entity.Bounds.min.y <= state.ArenaGround + 60f &&
-                        entity.Bounds.size.x >= 50f &&
+                        entity.Bounds.size.x >= 260f &&
+                        entity.Bounds.min.x < state.ArenaRight - 220f &&
+                        entity.Bounds.max.x > state.ArenaLeft + 220f &&
                         Mathf.Abs(entity.Velocity.x) < 60f)
                     {
                         sawFloorHazard = true;

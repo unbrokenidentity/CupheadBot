@@ -25,8 +25,8 @@ namespace CupheadBot
             for (int i = 0; i < state.Platforms.Count; i++)
             {
                 var p = state.Platforms[i];
-                if (state.PlayerPos.x >= p.Bounds.min.x - 14f &&
-                    state.PlayerPos.x <= p.Bounds.max.x + 14f &&
+                if (state.PlayerPos.x >= p.Bounds.min.x - 25f &&
+                    state.PlayerPos.x <= p.Bounds.max.x + 25f &&
                     state.PlayerPos.y <= p.Bounds.max.y + 15f &&
                     state.PlayerPos.y >= p.Bounds.min.y - 25f &&
                     Mathf.Abs(state.PlayerPos.y - p.Bounds.max.y) < 45f)

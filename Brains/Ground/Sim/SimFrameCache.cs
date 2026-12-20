@@ -159,8 +159,8 @@ namespace CupheadBot
 
                 bool isLargeBoss = !haz.IsExactProjectile && (hSize.x >= 140f || hSize.y >= 180f);
                 bool isFastRollingBall = isLargeBoss && Mathf.Abs(vx) >= 750f;
+                bool isFastBossMove = isLargeBoss && (Mathf.Abs(vx) >= 200f || Mathf.Abs(vy) >= 200f);
                 bool isChargingOrFast = Mathf.Abs(vx) > 150f || (!isLargeBoss && Mathf.Abs(ax) > 250f);
-                bool isLargeBossPart = !haz.IsExactProjectile && !isChargingOrFast && hSize.y >= 180f && (vx * vx + vy * vy) < 900f * 900f;
                 bool smokeWide = hSize.x >= 120f || hSize.y >= 200f ||
                                  (state.FloorIsDangerous && hMin.y <= state.ArenaGround + 90f && hSize.y >= 80f);
 
@@ -196,12 +196,12 @@ namespace CupheadBot
                 for (int t = 0; t < GroundManeuvers.Horizon; t++)
                 {
                     float nextT = (t + 1) * dt;
-                    float velT = isLargeBossPart
-                        ? Mathf.Min(nextT, 0.22f)
-                        : ((isLargeBoss && !isFastRollingBall) ? Mathf.Min(nextT, 0.35f) : nextT);
+                    float velT = isFastRollingBall
+                        ? nextT
+                        : (isFastBossMove ? Mathf.Min(nextT, 0.42f) : (isLargeBoss ? Mathf.Min(nextT, 0.18f) : nextT));
                     float accT = haz.IsExactProjectile
                         ? nextT
-                        : (isLargeBossPart ? Mathf.Min(nextT, 0.12f) : (isChargingOrFast ? Mathf.Min(nextT, 0.35f) : Mathf.Min(nextT, 0.20f)));
+                        : ((isLargeBoss && !isFastRollingBall) ? Mathf.Min(nextT, 0.12f) : (isChargingOrFast ? Mathf.Min(nextT, 0.35f) : Mathf.Min(nextT, 0.20f)));
                     float accHalfT2 = 0.5f * accT * accT;
 
                     float cx, cy;

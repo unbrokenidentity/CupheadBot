@@ -77,7 +77,7 @@ namespace CupheadBot
             for (int i = 0; i < state.Platforms.Count; i++)
             {
                 var p = state.Platforms[i];
-                if (pos.x >= p.Bounds.min.x - 14f && pos.x <= p.Bounds.max.x + 14f &&
+                if (pos.x >= p.Bounds.min.x - 25f && pos.x <= p.Bounds.max.x + 25f &&
                     pos.y <= p.Bounds.max.y + 15f && pos.y >= p.Bounds.min.y - 25f)
                 {
                     float dy = Mathf.Abs(pos.y - p.Bounds.max.y);
@@ -111,7 +111,7 @@ namespace CupheadBot
             float velYNorm = -1f;
             float deltaVy = (1620f / (7.3f * 60f)) * dt;
             Vector2 boxOffset = new Vector2(0f, 50f * gravMult);
-            Vector2 boxHalf = state.IsChessBoss ? new Vector2(30f, 32f) : new Vector2(52f, 52f);
+            Vector2 boxHalf = state.IsChessBoss ? new Vector2(30f, 32f) : new Vector2(28f, 28f);
 
             for (int t = 1; t <= 22; t++)
             {
@@ -151,6 +151,15 @@ namespace CupheadBot
                 }
             }
             return true;
+        }
+
+        private static bool IsAnyParryBounceSafe(WorldState state, float parryDir, float dt, int ignoreRootId, out float minOtherDist)
+        {
+            if (IsParryBounceSafe(state, parryDir, dt, ignoreRootId, out minOtherDist))
+                return true;
+            if (IsParryBounceSafe(state, 0f, dt, ignoreRootId, out minOtherDist))
+                return true;
+            return IsParryBounceSafe(state, -parryDir, dt, ignoreRootId, out minOtherDist);
         }
 
         private static void ApplyControls(WorldState state, GroundManeuver man, float dt, bool noHit, bool fallingDanger, float minHazardDist)
@@ -264,9 +273,9 @@ namespace CupheadBot
                                         (CollisionMath.DistanceToEntity(lookaheadCenter, parryHalf, parry, parry.Bounds.center) <= 0f ||
                                          Vector2.Distance(pCenter, parry.Bounds.center) < 88f));
 
+                        bool bounceSafe = IsAnyParryBounceSafe(state, parryDir, dt, parry.RootInstanceId, out float minOtherDist);
                         if (inRange &&
-                            IsParryBounceSafe(state, parryDir, dt, parry.RootInstanceId, out float minOtherDist) &&
-                            (BossHints.Current.ChessParryFromAboveOnly || minOtherDist > 25f))
+                            ((bounceSafe && (BossHints.Current.ChessParryFromAboveOnly || minOtherDist > 25f)) || !noHit))
                         {
                             if (state.IsChalice)
                             {
