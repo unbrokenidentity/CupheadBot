@@ -11,6 +11,8 @@ namespace CupheadBot
         private static readonly FieldInfo _curWeaponField = typeof(LevelPlayerWeaponManager).GetField("currentWeapon", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo _planePosField = typeof(PlanePlayerMotor).GetField("pos", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo _planeShrinkCooldownField = typeof(PlanePlayerAnimationController).GetField("shrinkCooldownTimeLeft", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo _planeCurWeaponField = typeof(PlanePlayerWeaponManager).GetField("currentWeapon", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo _planeParryTimeField = typeof(PlanePlayerParryController).GetField("timeSinceParry", BindingFlags.Instance | BindingFlags.NonPublic);
 
         private static Level _cachedLevel;
         private static LevelPit[] _cachedPits = new LevelPit[0];
@@ -110,6 +112,7 @@ namespace CupheadBot
                 state.SuperMeter = player.stats.SuperMeter;
                 state.IsChalice = player.stats.isChalice;
                 state.ControlsReversed = player.stats.ReverseTime > 0f;
+                state.PlaneIsStoned = player.stats.StoneTime > 0f;
 
                 var loadout = player.stats.Loadout;
                 state.PrimaryWeapon = loadout.primaryWeapon;
@@ -177,6 +180,23 @@ namespace CupheadBot
                         ? Mathf.Max(0f, (float)_planeShrinkCooldownField.GetValue(pp.animationController))
                         : 0f;
                 }
+
+                if (pp.weaponManager != null && _planeCurWeaponField != null)
+                    state.PlaneWeapon = (Weapon)_planeCurWeaponField.GetValue(pp.weaponManager);
+                else
+                    state.PlaneWeapon = Weapon.plane_weapon_peashot;
+
+                state.PlaneCanSwitchToBomb = PlayerData.Data != null &&
+                    (PlayerData.Data.IsUnlocked(PlayerId.PlayerOne, Weapon.plane_weapon_bomb) || Level.IsTowerOfPower);
+
+                if (pp.parryController != null)
+                {
+                    state.PlaneParryState = pp.parryController.State;
+                    state.PlaneParryCooldown = (_planeParryTimeField != null && pp.parryController.State == PlanePlayerParryController.ParryState.Cooldown)
+                        ? Mathf.Max(0f, PlanePlayerParryController.COOLDOWN_DURATION - (float)_planeParryTimeField.GetValue(pp.parryController))
+                        : 0f;
+                }
+
                 object posObj = _planePosField?.GetValue(pp.motor);
                 state.PlaneTargetPos = (posObj is Vector2) ? (Vector2)posObj : state.PlayerPos;
             }

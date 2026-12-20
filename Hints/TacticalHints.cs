@@ -6,9 +6,12 @@ namespace CupheadBot
     {
         public bool HasPreferredX;
         public float PreferredX;
+        public bool HasPreferredY;
+        public float PreferredY;
         public bool PreferLowPlatforms;
         public bool PreferHighPlatforms;
         public bool PreferDuck;
+        public bool HoldFire;
         public bool ForceFloorDangerous;
         public bool ClampHazardsToArena;
 

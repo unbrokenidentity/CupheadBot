@@ -91,6 +91,11 @@ namespace CupheadBot
         public float PlaneShrinkCooldown;
         public bool PlaneWeaponBusy;
         public bool PlaneParrying;
+        public PlanePlayerParryController.ParryState PlaneParryState;
+        public float PlaneParryCooldown;
+        public bool PlaneIsStoned;
+        public Weapon PlaneWeapon;
+        public bool PlaneCanSwitchToBomb;
         public Vector2 PlaneTargetPos;
 
         public float BossRemainingHP;
