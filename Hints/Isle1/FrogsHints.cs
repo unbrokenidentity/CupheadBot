@@ -29,6 +29,10 @@ namespace CupheadBot
         {
             if (_morphed != null && _morphed.gameObject.activeInHierarchy)
             {
+                hints.HasSafeBounds = true;
+                hints.SafeLeft = state.ArenaLeft + 40f;
+                hints.SafeRight = 140f;
+
                 var handle = _handleField?.GetValue(_morphed) as FrogsLevelMorphedSwitch;
                 if (handle != null && handle.enabled && _morphed.switchRoot != null)
                 {

@@ -105,7 +105,9 @@ namespace CupheadBot
                     continue;
                 }
 
-                var platform = col.GetComponentInParent<LevelPlatform>();
+                bool isHazardChild = (col.GetComponent<CollisionChild>() != null && col.GetComponent<LevelPlatform>() == null) ||
+                                     col.CompareTag("EnemyProjectile");
+                var platform = isHazardChild ? null : col.GetComponentInParent<LevelPlatform>();
                 int id = col.GetInstanceID();
                 Vector2 center = GetColliderCenter(col, out bool isObb, out Vector2 obbHalf, out float obbRad);
                 _currPositions[id] = center;
@@ -217,6 +219,12 @@ namespace CupheadBot
                         entity.Acceleration = Vector2.zero;
                     }
 
+                    if (isHazardChild && entity.Name == "Damage Shit!" && col.GetComponentInParent<AbstractFrogsLevelSlotBullet>() != null)
+                    {
+                        entity.IsExactProjectile = true;
+                        entity.Acceleration = Vector2.zero;
+                    }
+
                     var parrySwitch = col.GetComponentInParent<ParrySwitch>();
                     if (parrySwitch != null && parrySwitch.enabled && parrySwitch.IsParryable)
                     {
@@ -255,8 +263,9 @@ namespace CupheadBot
                     state.Hazards.Add(entity);
 
                     if (entity.Bounds.min.y <= state.ArenaGround + 60f &&
+                        entity.Bounds.max.y <= state.ArenaGround + 160f &&
                         entity.Bounds.size.x >= 260f &&
-                        entity.Bounds.min.x < state.ArenaRight - 220f &&
+                        entity.Bounds.min.x < 0f &&
                         entity.Bounds.max.x > state.ArenaLeft + 220f &&
                         Mathf.Abs(entity.Velocity.x) < 60f)
                     {
