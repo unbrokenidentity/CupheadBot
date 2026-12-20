@@ -14,6 +14,8 @@ namespace CupheadBot
         private ClownLevelClownSwing _clownSwing;
         private ClownLevelCoaster _coaster;
         private Collider2D _coasterCollider;
+        private float _prevClownX;
+        private bool _hasPrevClownX;
 
         public override int RefreshInterval => 10;
 
@@ -23,6 +25,8 @@ namespace CupheadBot
             _clownSwing = null;
             _coaster = null;
             _coasterCollider = null;
+            _prevClownX = 0f;
+            _hasPrevClownX = false;
         }
 
         public override void CacheComponents()
@@ -39,15 +43,22 @@ namespace CupheadBot
 
         public override void UpdateHints(WorldState state, ref TacticalHints hints)
         {
-            if (IsFrontCoasterActive() || HasCoasterInState(state))
+            bool coasterActive = IsFrontCoasterActive() || HasCoasterInState(state);
+            if (coasterActive)
                 hints.DeferParrySwitches = true;
 
-            if (_clownSwing != null && _clownSwing.gameObject.activeInHierarchy &&
-                _clownSwing.state != ClownLevelClownSwing.State.Intro &&
-                _clownSwing.state != ClownLevelClownSwing.State.Death &&
-                state.Platforms.Count > 0)
+            if (IsSwingActive() && state.Platforms.Count > 0)
             {
                 hints.PreferHighPlatforms = true;
+                return;
+            }
+
+            if (TryGetHorseBody(state, out Vector2 horseCenter))
+            {
+                hints.HasPreferredX = true;
+                hints.PreferredX = (horseCenter.x < 0f) ? 200f : -200f;
+                if (coasterActive && horseCenter.y < 130f)
+                    hints.AddAvoidColumn(horseCenter.x, 175f);
                 return;
             }
 
@@ -55,11 +66,17 @@ namespace CupheadBot
                 _clown.state == ClownLevelClown.State.BumperCar &&
                 _notDashingField != null && !(bool)_notDashingField.GetValue(_clown))
             {
-                // Bumper car is preparing or executing its horizontal dash
+                // Bumper car is preparing or executing its horizontal dash to +/-390
                 hints.HasAvoidColumn = true;
                 hints.AvoidX = _clown.transform.position.x;
                 hints.AvoidHalfWidth = 140f;
             }
+        }
+
+        public override bool IsPlatformDying(WorldState state, TrackedEntity plat)
+        {
+            // During the swing phase, treat floor coaster cars as undesirable compared to elevated swings
+            return IsSwingActive() && plat.Name.StartsWith("Clown_Coaster_");
         }
 
         public override void InjectSyntheticHazards(WorldState state)
@@ -137,6 +154,92 @@ namespace CupheadBot
                 state.Hazards.Add(syn);
                 state.AllDebug.Add(syn);
             }
+        }
+
+        public override void PostProcessEntities(WorldState state)
+        {
+            bool isBumperCar = _clown != null && _clown.gameObject.activeInHierarchy &&
+                               _clown.state == ClownLevelClown.State.BumperCar;
+            float rootVx = 0f;
+            bool hasRootVx = false;
+            bool activeDash = false;
+
+            if (isBumperCar)
+            {
+                float cx = _clown.transform.position.x;
+                float dt = Mathf.Max(Time.fixedDeltaTime, 0.008f);
+                if (_hasPrevClownX)
+                {
+                    rootVx = (cx - _prevClownX) / dt;
+                    hasRootVx = true;
+                }
+                _prevClownX = cx;
+                _hasPrevClownX = true;
+
+                bool notDashing = _notDashingField != null && (bool)_notDashingField.GetValue(_clown);
+                bool windupOrEnd = _clown.animator != null &&
+                                   (_clown.animator.GetCurrentAnimatorStateInfo(0).IsName("Dash_Start") ||
+                                    _clown.animator.GetCurrentAnimatorStateInfo(0).IsName("Dash_End"));
+                activeDash = !notDashing && !windupOrEnd && Mathf.Abs(rootVx) >= 600f;
+            }
+            else
+            {
+                _hasPrevClownX = false;
+            }
+
+            for (int i = 0; i < state.Hazards.Count; i++)
+            {
+                var hz = state.Hazards[i];
+                if (isBumperCar && hz.Name == "Clown")
+                {
+                    if (hasRootVx)
+                        hz.Velocity = new Vector2(rootVx, 0f);
+                    hz.Acceleration = Vector2.zero;
+
+                    if (activeDash)
+                    {
+                        // Bumper car dashes horizontally until +/-390 (250px from arena edge)
+                        hz.MaxVelPredictT = -1f;
+                        hz.ClampToArenaX = true;
+                        hz.ClampPadFromExtents = false;
+                        hz.ClampPadX = -240f;
+                    }
+                    else
+                    {
+                        hz.MaxVelPredictT = 0.16f;
+                        hz.MaxAccPredictT = 0.05f;
+                    }
+                    state.Hazards[i] = hz;
+                }
+                else if (hz.Name.Contains("Horseshoe"))
+                {
+                    hz.Acceleration = Vector2.zero;
+                    hz.IsExactProjectile = true;
+                    state.Hazards[i] = hz;
+                }
+            }
+        }
+
+        private bool IsSwingActive()
+        {
+            return _clownSwing != null &&
+                   _clownSwing.gameObject.activeInHierarchy &&
+                   _clownSwing.state != ClownLevelClownSwing.State.Intro &&
+                   _clownSwing.state != ClownLevelClownSwing.State.Death;
+        }
+
+        private static bool TryGetHorseBody(WorldState state, out Vector2 center)
+        {
+            for (int i = 0; i < state.Hazards.Count; i++)
+            {
+                if (state.Hazards[i].Name == "ClownHorseBody")
+                {
+                    center = state.Hazards[i].Bounds.center;
+                    return true;
+                }
+            }
+            center = Vector2.zero;
+            return false;
         }
 
         private bool IsFrontCoasterActive()

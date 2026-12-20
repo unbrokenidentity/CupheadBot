@@ -232,11 +232,14 @@ namespace CupheadBot
                 }
                 else
                 {
-                    // Suppress 24fps animation collider-shift acceleration spikes on stationary/slow boss bodies
-                    if ((entity.Bounds.size.x >= 140f || entity.Bounds.size.y >= 150f) &&
-                        Mathf.Abs(entity.Velocity.x) < 150f && Mathf.Abs(entity.Velocity.y) < 150f)
+                    // Suppress 24fps animation collider-shift acceleration spikes on stationary/slow non-projectile colliders
+                    if (Mathf.Abs(entity.Velocity.x) < 150f && Mathf.Abs(entity.Velocity.y) < 150f)
                     {
                         entity.Acceleration = Vector2.zero;
+                    }
+                    else if (Mathf.Abs(entity.Acceleration.x) > 800f && Mathf.Abs(entity.Velocity.x) < 250f)
+                    {
+                        entity.Acceleration.x = 0f;
                     }
 
                     if (isHazardChild && entity.Name == "Damage Shit!" && col.GetComponentInParent<AbstractFrogsLevelSlotBullet>() != null)

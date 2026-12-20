@@ -30,11 +30,9 @@ namespace CupheadBot
             if (SimFrameCache.ParryCount > 0 && canParryThisTick)
                 HandleParryInteractions(state, ref s, pCenterX, pCenterY, nextT, isDashInvulnThisTick);
 
-            if (state.IsPostHitInvuln && t < 12)
-                return;
-
+            bool postHitGrace = state.IsPostHitInvuln && t < 2;
             bool smokeInvuln = isDashInvulnThisTick && state.HasSmokeDash;
-            EvaluateHazards(ref s, pCenterX, pCenterY, pHalfX, pHalfY, t, smokeInvuln);
+            EvaluateHazards(ref s, pCenterX, pCenterY, pHalfX, pHalfY, t, smokeInvuln, postHitGrace);
         }
 
         private static void GetPlayerHurtbox(
@@ -62,7 +60,7 @@ namespace CupheadBot
                 }
                 else
                 {
-                    boxOffsetY = 50f * gravMult;
+                    boxOffsetY = 57f * gravMult;
                     pHalfY = (50f + SafetyPad * 2f) * 0.5f;
                 }
             }
@@ -179,7 +177,7 @@ namespace CupheadBot
         }
 
         private static void EvaluateHazards(
-            ref SimState s, float pCenterX, float pCenterY, float pHalfX, float pHalfY, int t, bool smokeInvuln)
+            ref SimState s, float pCenterX, float pCenterY, float pHalfX, float pHalfY, int t, bool smokeInvuln, bool postHitGrace)
         {
             int count = SimFrameCache.HazardCount;
             int baseIdx = t * count;
@@ -219,7 +217,7 @@ namespace CupheadBot
                     {
                         if (bh.SmokeWide) s.SmokeDashedThroughWide = true;
                     }
-                    else
+                    else if (!postHitGrace)
                     {
                         if (t < s.FirstHitTick) s.FirstHitTick = t;
                         s.HitCount++;

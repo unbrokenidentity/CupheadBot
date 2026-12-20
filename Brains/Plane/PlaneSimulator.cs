@@ -141,10 +141,11 @@ namespace CupheadBot
                     TrySimulateParry(state, ref s, pCenterX, pCenterY, t, nextT);
                 }
 
-                if (!smokeInvuln && !(state.IsPostHitInvuln && t < 12))
+                if (!smokeInvuln)
                 {
+                    bool postHitGrace = state.IsPostHitInvuln && t < 2;
                     float pHalf = (isShrunkNow ? 22.5f : 37.5f) + SafetyPad;
-                    EvaluateHazards(ref s, pCenterX, pCenterY, pHalf, t);
+                    EvaluateHazards(ref s, pCenterX, pCenterY, pHalf, t, postHitGrace);
                 }
 
                 if (s.PostUnshrinkTicks > 0)
@@ -225,7 +226,7 @@ namespace CupheadBot
         }
 
         private static void EvaluateHazards(
-            ref PlaneSimState s, float pCenterX, float pCenterY, float pHalf, int t)
+            ref PlaneSimState s, float pCenterX, float pCenterY, float pHalf, int t, bool postHitGrace)
         {
             int count = PlaneFrameCache.HazardCount;
             int baseIdx = t * count;
@@ -256,7 +257,7 @@ namespace CupheadBot
                 if (s.PostUnshrinkTicks > 0 && dist < s.MinPostUnshrinkDist)
                     s.MinPostUnshrinkDist = dist;
 
-                if (dist <= 0f)
+                if (dist <= 0f && !postHitGrace)
                 {
                     if (t < s.FirstHitTick) s.FirstHitTick = t;
                     s.HitCount++;

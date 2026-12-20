@@ -160,14 +160,14 @@ namespace CupheadBot
                 bool isLargeBoss = !haz.IsExactProjectile && (hSize.x >= 140f || hSize.y >= 180f);
                 bool isFastBossMove = isLargeBoss && (Mathf.Abs(vx) >= 200f || Mathf.Abs(vy) >= 200f);
                 bool isChargingOrFast = Mathf.Abs(vx) > 150f || (!isLargeBoss && Mathf.Abs(ax) > 250f);
-                bool smokeWide = hSize.x >= 120f || hSize.y >= 200f ||
+                bool smokeWide = hSize.x >= 255f ||
                                  (state.FloorIsDangerous && hMin.y <= state.ArenaGround + 90f && hSize.y >= 80f);
 
                 bool clampGround = haz.StopAtGroundY ||
                                    (!haz.IsOrbiting && state.HasSolidFloor && !state.FloorIsDangerous &&
                                     (ay < -200f || (!haz.IsExactProjectile && vy < -250f)) &&
                                     baseCenter.y >= state.ArenaGround);
-                bool freezeXOnGround = !haz.IsExactProjectile && clampGround;
+                bool freezeXOnGround = haz.StopAtGroundY || (!haz.IsExactProjectile && clampGround && Mathf.Abs(vx) < 120f);
 
                 byte shape = haz.IsCircle ? (byte)1 : (haz.IsObb ? (byte)2 : (byte)0);
                 float halfX = (shape == 2) ? haz.ObbHalfSize.x : (shape == 1 ? haz.CircleRadius : hExt.x);

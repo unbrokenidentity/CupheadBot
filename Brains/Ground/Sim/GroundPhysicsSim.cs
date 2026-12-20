@@ -96,7 +96,7 @@ namespace CupheadBot
                     s.DashTimer = 0f;
                     s.PostDashTicksRemaining = state.HasSmokeDash ? 16 : 8;
                     vx = 0f;
-                    s.VelYNorm = 0f;
+                    s.VelYNorm = s.Grounded ? 0f : Mathf.Clamp(deltaVy, -10f, 1f);
                 }
                 else
                 {

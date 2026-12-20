@@ -102,8 +102,10 @@ namespace CupheadBot
                 if (!canDash || s.Dashing || s.DashStarting) return false;
                 if (!world.FloorIsDangerous)
                 {
-                    if (m == GroundManeuver.DashLeft && s.Pos.x < world.ArenaLeft + 235f) return false;
-                    if (m == GroundManeuver.DashRight && s.Pos.x > world.ArenaRight - 235f) return false;
+                    bool climbingEdgePlat = BossHints.Current.PreferHighPlatforms && world.Platforms.Count > 0 && s.Pos.y > world.ArenaGround + 160f;
+                    float dashWallMargin = climbingEdgePlat ? 235f : 350f;
+                    if (m == GroundManeuver.DashLeft && s.Pos.x < world.ArenaLeft + dashWallMargin) return false;
+                    if (m == GroundManeuver.DashRight && s.Pos.x > world.ArenaRight - dashWallMargin) return false;
                 }
                 else if (s.Grounded && s.PlatIdx >= 0 && s.PlatIdx < world.Platforms.Count && !BossHints.Current.HasPendingParrySwitch)
                 {
