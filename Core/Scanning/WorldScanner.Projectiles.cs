@@ -11,10 +11,36 @@ namespace CupheadBot
             typeof(BouncingProjectile).GetField("velocity", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo _homingVelField =
             typeof(HomingProjectile).GetField("velocity", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo _dogPointField =
+            typeof(ClownLevelDogBalloon).GetField("pointAtPlayer", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo _dogVelField =
+            typeof(ClownLevelDogBalloon).GetField("velocity", BindingFlags.Instance | BindingFlags.NonPublic);
 
         private static void ExtractExactProjectileKinematics(
             AbstractProjectile proj, bool hasPrevPos, int colId, Vector2 center, float dt, ref TrackedEntity entity)
         {
+            if (proj is ClownLevelDogBalloon dog)
+            {
+                if (dog.state == ClownLevelDogBalloon.State.Unspawned ||
+                    (dog.animator != null && dog.animator.GetCurrentAnimatorStateInfo(0).IsName("Intro")))
+                {
+                    entity.Velocity = Vector2.zero;
+                    entity.Acceleration = Vector2.zero;
+                    entity.IsExactProjectile = true;
+                }
+                else if (_dogPointField != null && _dogVelField != null)
+                {
+                    Vector3 dir = (Vector3)_dogPointField.GetValue(dog);
+                    float spd = (float)_dogVelField.GetValue(dog);
+                    entity.Velocity = new Vector2(dir.x, dir.y) * spd;
+                    entity.Acceleration = Vector2.zero;
+                    entity.IsExactProjectile = true;
+                    if (entity.IsCircle)
+                        entity.CircleRadius += 10f;
+                }
+                return;
+            }
+
             if (proj is FlyingCowboyLevelSpinningBullet)
             {
                 Vector2 rootPos = proj.transform.position;

@@ -62,6 +62,22 @@ namespace CupheadBot
             return col.bounds.center;
         }
 
+        private static bool HasDirectPlayerDamageDealer(Collider2D col)
+        {
+            _monoBuffer.Clear();
+            col.GetComponents<MonoBehaviour>(_monoBuffer);
+
+            for (int i = 0; i < _monoBuffer.Count; i++)
+            {
+                MonoBehaviour mb = _monoBuffer[i];
+                if (mb == null || !mb.enabled) continue;
+
+                if (CheckMonoForPlayerDealer(mb))
+                    return true;
+            }
+            return false;
+        }
+
         private static bool HasPlayerDamageDealer(Collider2D col)
         {
             _monoBuffer.Clear();

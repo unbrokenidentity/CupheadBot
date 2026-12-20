@@ -262,7 +262,8 @@ namespace CupheadBot
                     else if (res.EndOnPlatform)
                         score -= 450f;
                 }
-                else if (_cachedPlatCount >= 2 && res.EndOnPlatform)
+                else if (!seekingPreferredX && _cachedPlatCount >= 2 && res.EndOnPlatform &&
+                         res.EndPos.y > state.ArenaGround + 35f)
                 {
                     score += 220f;
                     if (IsPlatformDyingCached(res.EndPlatIdx))

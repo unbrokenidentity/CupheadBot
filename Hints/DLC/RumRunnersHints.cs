@@ -92,8 +92,8 @@ namespace CupheadBot
 
             bool onLeft = _onLeftField != null && (bool)_onLeftField.GetValue(_anteater);
             hints.HasSafeBounds = true;
-            hints.SafeLeft = onLeft ? (state.ArenaLeft + 140f) : (state.ArenaLeft + 40f);
-            hints.SafeRight = onLeft ? (state.ArenaRight - 40f) : (state.ArenaRight - 140f);
+            hints.SafeLeft = onLeft ? -240f : (state.ArenaLeft + 60f);
+            hints.SafeRight = onLeft ? (state.ArenaRight - 60f) : 240f;
             hints.HasPreferredX = true;
             hints.PreferredX = onLeft ? 280f : -280f;
 
@@ -102,12 +102,11 @@ namespace CupheadBot
                 float snoutY = _snout.transform.position.y;
                 if (Mathf.Abs(state.PlayerBounds.center.y - snoutY) < 130f)
                 {
+                    bool outsideSnoutBody = onLeft ? (state.PlayerPos.x > -270f) : (state.PlayerPos.x < 270f);
                     if (snoutY < state.ArenaGround + 180f)
                     {
-                        if (state.PlayerPos.y < snoutY - 60f)
+                        if (outsideSnoutBody && state.PlayerPos.y < snoutY - 60f)
                             hints.PreferDuck = true;
-                        else
-                            hints.PreferHighPlatforms = true;
                     }
                     else if (snoutY > 100f)
                     {
@@ -280,8 +279,8 @@ namespace CupheadBot
 
             bool onLeft = _onLeftField != null && (bool)_onLeftField.GetValue(_anteater);
             float snoutY = _snout.transform.position.y;
-            float cx = onLeft ? -360f : 360f;
-            Bounds synBounds = new Bounds(new Vector3(cx, snoutY + 12f, 0f), new Vector3(580f, 136f, 0f));
+            float cx = onLeft ? -570f : 570f;
+            Bounds synBounds = new Bounds(new Vector3(cx, snoutY - 30f, 0f), new Vector3(500f, 180f, 0f));
             if (state.PlayerBounds.Intersects(synBounds))
                 return;
 

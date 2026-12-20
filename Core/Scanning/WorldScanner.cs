@@ -125,7 +125,10 @@ namespace CupheadBot
                     continue;
                 }
 
-                bool isHazardChild = (col.GetComponent<CollisionChild>() != null && col.GetComponent<LevelPlatform>() == null) ||
+                bool hasOwnPlatform = col.GetComponent<LevelPlatform>() != null;
+                bool hasOwnDealer = HasDirectPlayerDamageDealer(col);
+                bool isHazardChild = (!hasOwnPlatform && (col.GetComponent<CollisionChild>() != null || hasOwnDealer)) ||
+                                     col.GetComponent<ClownLevelRiders>() != null ||
                                      col.CompareTag("EnemyProjectile");
                 var platform = isHazardChild ? null : col.GetComponentInParent<LevelPlatform>();
                 int id = col.GetInstanceID();
@@ -355,7 +358,7 @@ namespace CupheadBot
                     if (!proj.dead && proj.GetDamagesType(DamageReceiver.Type.Player))
                         entity.IsHazard = true;
                 }
-                else if (HasPlayerDamageDealer(col) || col.CompareTag("EnemyProjectile"))
+                else if (HasPlayerDamageDealer(col) || col.CompareTag("EnemyProjectile") || col.GetComponent<ClownLevelRiders>() != null)
                 {
                     entity.IsHazard = true;
                 }
