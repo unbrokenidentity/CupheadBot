@@ -18,7 +18,7 @@ namespace CupheadBot
             bool checkSwitchDist,
             bool hasAnySwitchTarget)
         {
-            GetPlayerHurtbox(state, in s, wantDuck, gravMult, out float pCenterX, out float pCenterY, out float pHalfX, out float pHalfY);
+            GetPlayerHurtbox(state, in s, wantDuck, gravMult, t, out float pCenterX, out float pCenterY, out float pHalfX, out float pHalfY);
 
             if (hasAnySwitchTarget && (checkSwitchDist || s.Pos.y > state.PitY))
                 UpdateParrySwitchDist(ref s, pCenterX, pCenterY, nextT);
@@ -38,11 +38,15 @@ namespace CupheadBot
         }
 
         private static void GetPlayerHurtbox(
-            WorldState state, in SimState s, bool wantDuck, float gravMult,
+            WorldState state, in SimState s, bool wantDuck, float gravMult, int t,
             out float pCenterX, out float pCenterY, out float pHalfX, out float pHalfY)
         {
             float boxOffsetY;
             pHalfX = (50f + SafetyPad * 2f) * 0.5f;
+
+            // LevelPlayerColliderManager.FixedUpdate can run before LevelPlayerMotor.FixedUpdate,
+            // so don't rely on an instant Stand->Duck shrink on tick 0
+            bool effectiveDuck = wantDuck && (t > 0 || state.Ducking);
 
             if (s.Dashing)
             {
@@ -62,7 +66,7 @@ namespace CupheadBot
                     pHalfY = (50f + SafetyPad * 2f) * 0.5f;
                 }
             }
-            else if (wantDuck)
+            else if (effectiveDuck)
             {
                 boxOffsetY = 27f * gravMult;
                 pHalfY = (35f + SafetyPad * 2f) * 0.5f;

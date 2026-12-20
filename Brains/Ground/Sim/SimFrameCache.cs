@@ -158,7 +158,7 @@ namespace CupheadBot
                 float ay = haz.Acceleration.y;
 
                 bool isLargeBoss = !haz.IsExactProjectile && (hSize.x >= 140f || hSize.y >= 180f);
-                bool isFastRollingBall = isLargeBoss && Mathf.Abs(vx) >= 750f;
+                bool isFastRollingBall = isLargeBoss && (Mathf.Abs(vx) >= 600f || Mathf.Abs(vy) >= 600f);
                 bool isFastBossMove = isLargeBoss && (Mathf.Abs(vx) >= 200f || Mathf.Abs(vy) >= 200f);
                 bool isChargingOrFast = Mathf.Abs(vx) > 150f || (!isLargeBoss && Mathf.Abs(ax) > 250f);
                 bool smokeWide = hSize.x >= 120f || hSize.y >= 200f ||

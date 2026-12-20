@@ -22,7 +22,7 @@ namespace CupheadBot
             s.DashState = state.DashState;
 
             s.PlayerPos = state.PlayerPos;
-            s.PlayerBoxCenter = state.PlayerBounds.center;
+            s.PlayerBounds = state.PlayerBounds;
             s.AxisX = BotInput.AxisX;
             s.AxisY = BotInput.AxisY;
             s.BtnJump = jump;
@@ -33,6 +33,7 @@ namespace CupheadBot
             s.HasSolidFloor = state.HasSolidFloor;
             s.FloorIsDangerous = state.FloorIsDangerous;
             s.PitY = state.PitY;
+            s.Hints = BossHints.Current;
 
             if (state.Mode == PlayerMode.Plane)
             {
@@ -59,7 +60,7 @@ namespace CupheadBot
             for (int i = 0; i < s.ParryCount; i++)
                 s.Parries[i] = state.Parryables[i];
 
-            // Store up to 10 closest hazards to the player
+            // Store up to 12 closest hazards to the player
             CopyNearestHazards(state, s);
         }
 
@@ -75,7 +76,7 @@ namespace CupheadBot
                 return;
             }
 
-            // Simple selection of 10 nearest hazards without allocations
+            // Simple selection of nearest hazards without allocations
             for (int k = 0; k < s.Hazards.Length; k++)
             {
                 float bestDist = float.MaxValue;
@@ -117,7 +118,7 @@ namespace CupheadBot
             dst.JumpState = src.JumpState;
             dst.DashState = src.DashState;
             dst.PlayerPos = src.PlayerPos;
-            dst.PlayerBoxCenter = src.PlayerBoxCenter;
+            dst.PlayerBounds = src.PlayerBounds;
             dst.AxisX = src.AxisX;
             dst.AxisY = src.AxisY;
             dst.BtnJump = src.BtnJump;
@@ -129,6 +130,7 @@ namespace CupheadBot
             dst.PitY = src.PitY;
             dst.AnyGroundSafe = src.AnyGroundSafe;
             dst.ChosenAction = src.ChosenAction;
+            dst.Hints = src.Hints;
             dst.CandidateCount = src.CandidateCount;
             Array.Copy(src.Candidates, dst.Candidates, src.CandidateCount);
             dst.HazardCount = src.HazardCount;

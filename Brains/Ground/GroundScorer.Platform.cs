@@ -24,7 +24,7 @@ namespace CupheadBot
                 float bestClimbScore = float.NegativeInfinity;
                 float bestClimbX = clusterCenterX;
                 bool foundReachable = false;
-                float maxStepDy = state.IsChalice ? 340f : 275f;
+                float maxStepDy = state.IsChalice ? 370f : 325f;
 
                 for (int i = 0; i < state.Platforms.Count; i++)
                 {

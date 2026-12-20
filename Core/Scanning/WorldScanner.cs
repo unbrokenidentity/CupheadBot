@@ -46,6 +46,16 @@ namespace CupheadBot
         private static readonly FieldInfo _gooseSpeedField =
             typeof(OldManLevelGoose).GetField("speed", BindingFlags.Instance | BindingFlags.NonPublic);
 
+        private static readonly FieldInfo _wormLaser1Field =
+            typeof(RumRunnersLevelWorm).GetField("laserGroup1", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo _wormLaser2Field =
+            typeof(RumRunnersLevelWorm).GetField("laserGroup2", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo _wormSpeed1Field =
+            typeof(RumRunnersLevelWorm).GetField("groupSpeed1", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo _wormSpeed2Field =
+            typeof(RumRunnersLevelWorm).GetField("groupSpeed2", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        private static RumRunnersLevelWorm _cachedRumWorm;
         private static float _dangerousFloorTimer = 0f;
 
         public static void Scan(WorldState state)
@@ -60,6 +70,7 @@ namespace CupheadBot
             if (!PlayerScanner.ScanArenaAndPlayer(state, out bool levelChanged))
             {
                 _dangerousFloorTimer = 0f;
+                _cachedRumWorm = null;
                 BossHints.Update(state);
                 return;
             }
@@ -67,6 +78,7 @@ namespace CupheadBot
             if (levelChanged)
             {
                 _dangerousFloorTimer = 0f;
+                _cachedRumWorm = null;
                 _prevPositions.Clear();
                 _prevVelocities.Clear();
                 _prevRootPositions.Clear();
@@ -233,6 +245,11 @@ namespace CupheadBot
                         entity.Acceleration = Vector2.zero;
                     }
 
+                    if (isHazardChild && col.GetComponentInParent<RumRunnersLevelSnout>() != null)
+                    {
+                        entity.IsHazard = true;
+                    }
+
                     var grammoLaser = col.GetComponentInParent<RumRunnersLevelLaser>();
                     var boxCol = col as BoxCollider2D;
                     if (grammoLaser != null && boxCol != null)
@@ -240,7 +257,7 @@ namespace CupheadBot
                         Vector3 lossy = col.transform.lossyScale;
                         Vector2 half = new Vector2(
                             Mathf.Abs(boxCol.size.x * lossy.x) * 0.5f,
-                            Mathf.Abs(boxCol.size.y * lossy.y) * 0.5f);
+                            Mathf.Abs(boxCol.size.y * lossy.y) * 0.5f + 6f);
                         Vector2 boxCenter = col.transform.TransformPoint(boxCol.offset);
                         float angleDeg = col.transform.eulerAngles.z;
 
@@ -260,14 +277,39 @@ namespace CupheadBot
                         float radius = rel.magnitude;
                         _currLaserAngles[id] = angleDeg;
 
-                        if (radius > 20f && _prevLaserAngles.TryGetValue(id, out float prevAngleDeg))
+                        float omega = 0f;
+                        bool hasExactOmega = false;
+                        if (_cachedRumWorm == null)
+                            _cachedRumWorm = UnityEngine.Object.FindObjectOfType<RumRunnersLevelWorm>();
+
+                        if (_cachedRumWorm != null && _cachedRumWorm.gameObject.activeInHierarchy)
+                        {
+                            var l1 = _wormLaser1Field?.GetValue(_cachedRumWorm) as RumRunnersLevelLaser;
+                            var l2 = _wormLaser2Field?.GetValue(_cachedRumWorm) as RumRunnersLevelLaser;
+                            if (grammoLaser == l1 && _wormSpeed1Field != null)
+                            {
+                                omega = (float)_wormSpeed1Field.GetValue(_cachedRumWorm) * Mathf.Deg2Rad;
+                                hasExactOmega = true;
+                            }
+                            else if (grammoLaser == l2 && _wormSpeed2Field != null)
+                            {
+                                omega = (float)_wormSpeed2Field.GetValue(_cachedRumWorm) * Mathf.Deg2Rad;
+                                hasExactOmega = true;
+                            }
+                        }
+
+                        if (!hasExactOmega && radius > 20f && _prevLaserAngles.TryGetValue(id, out float prevAngleDeg))
                         {
                             float rawOmega = (Mathf.DeltaAngle(prevAngleDeg, angleDeg) / dt) * Mathf.Deg2Rad;
-                            float omega = _prevLaserOmegas.TryGetValue(id, out float prevOmega)
+                            omega = _prevLaserOmegas.TryGetValue(id, out float prevOmega)
                                 ? Mathf.Lerp(prevOmega, rawOmega, 0.5f)
                                 : rawOmega;
                             _currLaserOmegas[id] = omega;
+                            hasExactOmega = true;
+                        }
 
+                        if (radius > 20f && hasExactOmega)
+                        {
                             entity.IsOrbiting = true;
                             entity.OrbitRootPos = pivot;
                             entity.OrbitRootVel = Vector2.zero;
@@ -288,6 +330,12 @@ namespace CupheadBot
                             entity.IsParryable = true;
                             entity.IsParrySwitch = true;
                             entity.RootInstanceId = parrySwitch.gameObject.GetInstanceID();
+                            if (parrySwitch is RumRunnersLevelSnoutTongue)
+                            {
+                                entity.IsHazard = true;
+                                entity.IsExactProjectile = true;
+                                entity.Acceleration = Vector2.zero;
+                            }
                         }
                     }
                     else

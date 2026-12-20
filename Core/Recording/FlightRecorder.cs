@@ -1,9 +1,6 @@
 ﻿using BepInEx;
-using System;
 using System.IO;
-using System.Text;
 using UnityEngine;
-using static LevelProperties.FlyingMermaid;
 
 namespace CupheadBot
 {
@@ -41,7 +38,7 @@ namespace CupheadBot
             public LevelPlayerMotor.DashManager.State DashState;
 
             public Vector2 PlayerPos;
-            public Vector2 PlayerBoxCenter;
+            public Bounds PlayerBounds;
             public float AxisX;
             public float AxisY;
             public bool BtnJump;
@@ -54,11 +51,12 @@ namespace CupheadBot
             public float PitY;
             public bool AnyGroundSafe;
             public string ChosenAction;
+            public TacticalHints Hints;
 
             public readonly CandidateInfo[] Candidates = new CandidateInfo[5];
             public int CandidateCount;
 
-            public readonly TrackedEntity[] Hazards = new TrackedEntity[10];
+            public readonly TrackedEntity[] Hazards = new TrackedEntity[12];
             public int HazardCount;
 
             public readonly TrackedEntity[] Platforms = new TrackedEntity[6];

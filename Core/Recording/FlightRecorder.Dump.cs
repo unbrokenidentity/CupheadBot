@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text;
+using UnityEngine;
 
 namespace CupheadBot
 {
@@ -7,7 +8,7 @@ namespace CupheadBot
     {
         public static string DumpToFile(string reason)
         {
-            var sb = new StringBuilder(16384);
+            var sb = new StringBuilder(24576);
             sb.AppendLine($"=== CUPHEADBOT BLACKBOX ({reason}) ===");
             sb.AppendLine($"Incidents recorded: {_incidentCount}");
 
@@ -36,7 +37,7 @@ namespace CupheadBot
                         bool isDenseWindow = (rel >= -20 && rel <= 8);
                         if (!isDenseWindow && (i % 5 != 0)) continue;
 
-                        bool dumpObjects = (rel == -15 || rel == -8 || rel == -3 || rel == 0 || rel == 3);
+                        bool dumpObjects = (rel == -20 || rel == -15 || rel == -8 || rel == -3 || rel == -1 || rel == 0 || rel == 3);
                         AppendFrame(sb, inc.Frames[i], dumpObjects, rel);
                     }
                 }
@@ -75,6 +76,14 @@ namespace CupheadBot
 
             if (dumpObjects)
             {
+                sb.AppendFormat("   PB: c=({0:0.0},{1:0.0}) sz=({2:0.0},{3:0.0})\n",
+                    f.PlayerBounds.center.x, f.PlayerBounds.center.y, f.PlayerBounds.size.x, f.PlayerBounds.size.y);
+
+                AppendHintsSummary(sb, in f.Hints);
+
+                if ((relTick == -1 || relTick == 0) && f.HazardCount > 0)
+                    AppendClosestHazardToPlayerBounds(sb, f);
+
                 for (int p = 0; p < f.PlatformCount; p++)
                 {
                     var pl = f.Platforms[p];
@@ -84,18 +93,75 @@ namespace CupheadBot
                 for (int h = 0; h < f.HazardCount; h++)
                 {
                     var hz = f.Hazards[h];
-                    sb.AppendFormat("   Haz: {0} c=({1:0},{2:0}) sz=({3:0},{4:0}) v=({5:0},{6:0}) a=({7:0},{8:0}) {9}\n",
-                        hz.Name, hz.Bounds.center.x, hz.Bounds.center.y, hz.Bounds.size.x, hz.Bounds.size.y,
-                        hz.Velocity.x, hz.Velocity.y, hz.Acceleration.x, hz.Acceleration.y,
-                        hz.IsObb ? "OBB" : (hz.IsCircle ? "CIR" : "BOX"));
+                    string prefix = hz.IsSynthetic ? "[SYN] " : "";
+                    string shapeTag = hz.IsObb
+                        ? string.Format("OBB(ang={0:0})", hz.ObbAngleRad * Mathf.Rad2Deg)
+                        : (hz.IsCircle ? "CIR" : "BOX");
+                    string orbTag = hz.IsOrbiting
+                        ? string.Format(" ORB(p=({0:0},{1:0}) r={2:0} w={3:0.00})", hz.OrbitRootPos.x, hz.OrbitRootPos.y, hz.OrbitRadius, hz.OrbitOmegaRad)
+                        : "";
+                    sb.AppendFormat("   Haz: {0}{1} c=({2:0},{3:0}) sz=({4:0},{5:0}) v=({6:0},{7:0}) a=({8:0},{9:0}) {10}{11}\n",
+                        prefix, hz.Name, hz.Bounds.center.x, hz.Bounds.center.y, hz.Bounds.size.x, hz.Bounds.size.y,
+                        hz.Velocity.x, hz.Velocity.y, hz.Acceleration.x, hz.Acceleration.y, shapeTag, orbTag);
                 }
                 for (int r = 0; r < f.ParryCount; r++)
                 {
                     var pr = f.Parries[r];
-                    sb.AppendFormat("   Parry: {0} c=({1:0},{2:0}) v=({3:0},{4:0})\n",
-                        pr.Name, pr.Bounds.center.x, pr.Bounds.center.y, pr.Velocity.x, pr.Velocity.y);
+                    sb.AppendFormat("   Parry: {0} c=({1:0},{2:0}) v=({3:0},{4:0}) sw={5}\n",
+                        pr.Name, pr.Bounds.center.x, pr.Bounds.center.y, pr.Velocity.x, pr.Velocity.y, pr.IsParrySwitch ? 1 : 0);
                 }
             }
+        }
+
+        private static void AppendHintsSummary(StringBuilder sb, in TacticalHints h)
+        {
+            if (!h.HasPreferredX && !h.HasSafeBounds && !h.PreferHighPlatforms && !h.PreferLowPlatforms &&
+                !h.ForceFloorDangerous && !h.HasJumpTarget && h.AvoidColumnCount == 0 && h.AvoidPlaneYCount == 0)
+            {
+                return;
+            }
+
+            sb.Append("   Hints:");
+            if (h.HasPreferredX) sb.AppendFormat(" PrefX={0:0}", h.PreferredX);
+            if (h.HasSafeBounds) sb.AppendFormat(" Safe=[{0:0}..{1:0}]", h.SafeLeft, h.SafeRight);
+            if (h.PreferHighPlatforms) sb.Append(" High=1");
+            if (h.PreferLowPlatforms) sb.Append(" Low=1");
+            if (h.ForceFloorDangerous) sb.Append(" ForceDanger=1");
+            if (h.HasJumpTarget) sb.AppendFormat(" JmpTgt=({0:0},{1:0})", h.JumpTargetPos.x, h.JumpTargetPos.y);
+            for (int i = 0; i < h.AvoidColumnCount; i++)
+            {
+                if (h.GetAvoidColumn(i, out float ax, out float ahw))
+                    sb.AppendFormat(" AvoidX=({0:0}+-{1:0})", ax, ahw);
+            }
+            for (int i = 0; i < h.AvoidPlaneYCount; i++)
+            {
+                if (h.GetAvoidPlaneY(i, out float ay, out float ahh))
+                    sb.AppendFormat(" AvoidY=({0:0}+-{1:0})", ay, ahh);
+            }
+            sb.AppendLine();
+        }
+
+        private static void AppendClosestHazardToPlayerBounds(StringBuilder sb, FrameSlot f)
+        {
+            Vector2 pCenter = f.PlayerBounds.center;
+            Vector2 pHalf = f.PlayerBounds.extents;
+            float bestDist = float.MaxValue;
+            string bestName = "";
+
+            for (int h = 0; h < f.HazardCount; h++)
+            {
+                var hz = f.Hazards[h];
+                Vector2 hc = hz.IsObb ? hz.ObbCenter : (Vector2)hz.Bounds.center;
+                float d = CollisionMath.DistanceToEntity(pCenter, pHalf, in hz, hc);
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    bestName = hz.Name;
+                }
+            }
+
+            if (bestDist < float.MaxValue)
+                sb.AppendFormat("   ClosestToPB: {0} d={1:0.0}\n", bestName, bestDist);
         }
     }
 }

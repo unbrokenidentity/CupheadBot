@@ -59,6 +59,7 @@ namespace CupheadBot
 
             if (s.CanAirDash) score += 120f;
             if (state.IsChalice && !s.DoubleJumped) score += 80f;
+            if (BossHints.Current.PreferDuck && s.Grounded && s.WantDuck) score += 400f;
 
             if (BossHints.Current.PreferHighPlatforms && _cachedPlatCount > 0)
             {
@@ -179,6 +180,9 @@ namespace CupheadBot
                 score -= dxTarget * 1.5f + dyTarget * 1.2f;
             }
 
+            bool seekingPreferredX = BossHints.Current.HasPreferredX &&
+                                     Mathf.Abs(state.PlayerPos.x - BossHints.Current.PreferredX) > 60f;
+
             if (BossHints.Current.PreferHighPlatforms && _cachedPlatCount > 0)
             {
                 score += (res.MaxY - state.ArenaGround) * 2.5f;
@@ -265,8 +269,12 @@ namespace CupheadBot
                         score -= 2500f;
                 }
 
-                score -= Mathf.Abs(res.EndPos.x - ctx.IdealGroundX) * 0.35f;
+                float idealWeight = seekingPreferredX ? 0.95f : 0.35f;
+                score -= Mathf.Abs(res.EndPos.x - ctx.IdealGroundX) * idealWeight;
             }
+
+            if (BossHints.Current.PreferDuck && !res.AnyHit && rootMan == GroundManeuver.Duck)
+                score += 600f;
 
             if (!BossHints.Current.PreferHighPlatforms && ctx.HasAerial && res.MaxY > state.ArenaGround + 240f &&
                 !res.TouchedParrySwitch && !BossHints.Current.HasJumpTarget)
@@ -326,7 +334,7 @@ namespace CupheadBot
 
             bool climbingNow = BossHints.Current.PreferHighPlatforms && _cachedPlatCount > 0 && state.PlayerPos.y < lowestPlatY - 15f;
             if ((!ctx.SeekSwitchOverDanger || Mathf.Abs(state.PlayerPos.x - ctx.ParrySwitchPos.x) <= 40f) &&
-                !BossHints.Current.HasJumpTarget && !climbingNow)
+                !BossHints.Current.HasJumpTarget && !climbingNow && !seekingPreferredX && !BossHints.Current.PreferDuck)
             {
                 if (rootMan == GroundManeuver.Stand) score += 25f;
                 else if (rootMan == GroundManeuver.Duck) score += 10f;

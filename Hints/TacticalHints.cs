@@ -8,6 +8,7 @@ namespace CupheadBot
         public float PreferredX;
         public bool PreferLowPlatforms;
         public bool PreferHighPlatforms;
+        public bool PreferDuck;
         public bool ForceFloorDangerous;
         public bool ClampHazardsToArena;
 
