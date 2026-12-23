@@ -5,7 +5,7 @@ namespace CupheadBot
 {
     internal static class GroundCollisionSim
     {
-        private const float SafetyPad = 2f;
+        private const float SafetyPad = 6f;
 
         public static void EvaluateTick(
             WorldState state,
@@ -23,33 +23,62 @@ namespace CupheadBot
             if (hasAnySwitchTarget && (checkSwitchDist || s.Pos.y > state.PitY))
                 UpdateParrySwitchDist(ref s, pCenterX, pCenterY, nextT);
 
-            // Non-Chalice parries require releasing Jump for at least one tick after leaving the ground
+            bool dashInvuln = isDashInvulnThisTick && (state.HasSmokeDash || s.IsChaliceDuckDash);
+            // Non-Chalice parries require leaving JumpState.Ready and releasing Jump for at least one air tick
             bool canParryThisTick = state.IsChalice
-                ? isDashInvulnThisTick
-                : (!s.Grounded && !s.Dashing && s.ReleaseTicksInAir >= 2);
+                ? (isDashInvulnThisTick && !s.IsChaliceDuckDash)
+                : (!s.Grounded && !s.Dashing &&
+                   s.JumpState != LevelPlayerMotor.JumpManager.State.Ready &&
+                   s.ReleaseTicksInAir >= 2);
             if (SimFrameCache.ParryCount > 0 && canParryThisTick)
-                HandleParryInteractions(state, ref s, pCenterX, pCenterY, nextT, isDashInvulnThisTick);
+                HandleParryInteractions(state, ref s, pCenterX, pCenterY, pHalfX, pHalfY, t, nextT, isDashInvulnThisTick, dashInvuln);
 
             bool postHitGrace = state.IsPostHitInvuln && t < 2;
-            bool smokeInvuln = isDashInvulnThisTick && state.HasSmokeDash;
-            EvaluateHazards(ref s, pCenterX, pCenterY, pHalfX, pHalfY, t, smokeInvuln, postHitGrace);
+            EvaluateHazards(ref s, pCenterX, pCenterY, pHalfX, pHalfY, t, dashInvuln, postHitGrace);
+        }
+
+        public static float BakedHazardDistance(in BakedHazard bh, float pCenterX, float pCenterY, float pHalfX, float pHalfY)
+        {
+            float dxAbs = Mathf.Abs(pCenterX - bh.CenterX);
+            float gapX = dxAbs - (pHalfX + bh.BoundHalfX);
+            float dyAbs = Mathf.Abs(pCenterY - bh.CenterY);
+            float gapY = dyAbs - (pHalfY + bh.BoundHalfY);
+            return ComputeBakedDistance(in bh, pCenterX, pCenterY, pHalfX, pHalfY, dxAbs, dyAbs, gapX, gapY);
         }
 
         private static void GetPlayerHurtbox(
             WorldState state, in SimState s, bool wantDuck, float gravMult, int t,
             out float pCenterX, out float pCenterY, out float pHalfX, out float pHalfY)
         {
+            bool dashEndingMismatch = !s.Dashing &&
+                                      state.GroundColliderState == LevelPlayerColliderManager.State.Dashing;
+            if (t == 0 && !dashEndingMismatch && state.PlayerBounds.size.x > 1f)
+            {
+                Vector2 shift = s.Pos - state.PlayerPos;
+                pCenterX = state.PlayerBounds.center.x + shift.x;
+                pCenterY = state.PlayerBounds.center.y + shift.y;
+                pHalfX = state.PlayerBounds.extents.x + SafetyPad;
+                pHalfY = state.PlayerBounds.extents.y + SafetyPad;
+                return;
+            }
+
             float boxOffsetY;
             pHalfX = (50f + SafetyPad * 2f) * 0.5f;
 
             // LevelPlayerColliderManager.FixedUpdate can run before LevelPlayerMotor.FixedUpdate,
-            // so don't rely on an instant Stand->Duck shrink on tick 0
+            // so don't rely on instant Stand->Duck or Stand->Air shrinking on tick 0
             bool effectiveDuck = wantDuck && (t > 0 || state.Ducking);
+            bool tick0StandingCarryover = (t == 0 && state.Grounded && !state.Ducking && !state.Dashing && !s.Grounded);
 
             if (s.Dashing)
             {
                 boxOffsetY = 27f * gravMult;
                 pHalfY = (35f + SafetyPad * 2f) * 0.5f;
+            }
+            else if (tick0StandingCarryover)
+            {
+                boxOffsetY = 62f * gravMult;
+                pHalfY = (105f + SafetyPad * 2f) * 0.5f;
             }
             else if (!s.Grounded)
             {
@@ -60,7 +89,7 @@ namespace CupheadBot
                 }
                 else
                 {
-                    boxOffsetY = 57f * gravMult;
+                    boxOffsetY = 50f * gravMult;
                     pHalfY = (50f + SafetyPad * 2f) * 0.5f;
                 }
             }
@@ -104,7 +133,8 @@ namespace CupheadBot
         }
 
         private static void HandleParryInteractions(
-            WorldState state, ref SimState s, float pCenterX, float pCenterY, float nextT, bool isDashInvulnThisTick)
+            WorldState state, ref SimState s, float pCenterX, float pCenterY, float pHalfX, float pHalfY,
+            int t, float nextT, bool isDashInvulnThisTick, bool dashInvuln)
         {
             for (int k = 0; k < SimFrameCache.ParryCount; k++)
             {
@@ -124,6 +154,7 @@ namespace CupheadBot
                             if (!s.TouchedParrySwitch)
                             {
                                 s.TouchedParrySwitch = true;
+                                if (t < s.FirstParryTick) s.FirstParryTick = t;
                                 ApplyParryBounce(state, ref s, parry.RootInstanceId);
                             }
                         }
@@ -143,16 +174,33 @@ namespace CupheadBot
                         if (canSimChessParry)
                         {
                             s.TouchedParry = true;
+                            if (t < s.FirstParryTick) s.FirstParryTick = t;
                             ApplyParryBounce(state, ref s, parry.RootInstanceId);
                         }
                         break;
                     }
                 }
-                else if (pdx < parry.ExtX + 38f && pdy < parry.ExtY + 38f)
+                else if (pdx < parry.ExtX + 46f && pdy < parry.ExtY + 46f)
                 {
+                    // Without active dash invulnerability, a pink projectile that already
+                    // overlaps or is right against the real hurtbox will hit before the
+                    // parry registers; do not simulate it as a successful parry.
+                    if (!dashInvuln)
+                    {
+                        Vector2 pCenter = new Vector2(pCenterX, pCenterY);
+                        Vector2 pRealHalf = new Vector2(pHalfX - SafetyPad, pHalfY - SafetyPad);
+                        Vector2 parryCenter = new Vector2(parryX, parryY);
+                        float hurtboxDist = parry.IsCircle
+                            ? CollisionMath.DistanceBoxCircle(pCenter, pRealHalf, parryCenter, parry.ExtX)
+                            : CollisionMath.DistanceBoxBox(pCenter, pRealHalf, parryCenter, new Vector2(parry.ExtX, parry.ExtY));
+                        if (hurtboxDist <= 6f)
+                            continue;
+                    }
+
+                    s.TouchedParry = true;
                     if (s.ParriedRootId != parry.RootInstanceId)
                     {
-                        s.TouchedParry = true;
+                        if (t < s.FirstParryTick) s.FirstParryTick = t;
                         ApplyParryBounce(state, ref s, parry.RootInstanceId);
                     }
                     break;
@@ -185,6 +233,8 @@ namespace CupheadBot
             for (int h = 0; h < count; h++)
             {
                 BakedHazard bh = SimFrameCache.Hazards[baseIdx + h];
+                if (t < bh.ActiveFromTick || t >= bh.ActiveUntilTick)
+                    continue;
                 if (s.ParriedRootId != 0 && bh.RootInstanceId == s.ParriedRootId)
                     continue;
 
@@ -219,8 +269,28 @@ namespace CupheadBot
                     }
                     else if (!postHitGrace)
                     {
-                        if (t < s.FirstHitTick) s.FirstHitTick = t;
+                        bool isHard = bh.IsHardHazard ||
+                                      t < GroundManeuvers.HardHitTickThreshold ||
+                                      s.PostDashTicksRemaining > 0;
+                        if (t < s.FirstHitTick)
+                        {
+                            s.FirstHitTick = t;
+                            s.FirstHitHazardId = bh.RootInstanceId;
+                            s.FirstHitHazardName = bh.Name;
+                            s.FirstHitSimPos = new Vector2(pCenterX, pCenterY);
+                            s.FirstHitHazPos = new Vector2(bh.CenterX, bh.CenterY);
+                        }
                         s.HitCount++;
+                        if (isHard)
+                        {
+                            if (t < s.FirstHardHitTick) s.FirstHardHitTick = t;
+                            s.HardHitCount++;
+                        }
+                        else
+                        {
+                            if (t < s.FirstSoftHitTick) s.FirstSoftHitTick = t;
+                            s.SoftHitCount++;
+                        }
                     }
                 }
             }

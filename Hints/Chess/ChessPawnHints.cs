@@ -63,6 +63,7 @@ namespace CupheadBot
                             Acceleration = Vector2.zero,
                             ClampToArenaX = true,
                             ClampPadX = 60f,
+                            ActiveFromDelay = 0.15f,
                             IsHazard = true,
                             IsSynthetic = true
                         };

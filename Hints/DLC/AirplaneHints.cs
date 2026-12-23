@@ -150,7 +150,8 @@ namespace CupheadBot
 
                 if (anyHorzWarning)
                 {
-                    _horzWarningElapsed += Mathf.Max(CupheadTime.FixedDelta, 0.008f);
+                    if (!CupheadTime.IsPaused())
+                        _horzWarningElapsed += CupheadTime.FixedDelta;
 
                     if (!state.Grounded && state.JumpState == LevelPlayerMotor.JumpManager.State.Hold)
                         _horzPreJumpStarted = true;
@@ -202,6 +203,7 @@ namespace CupheadBot
                     Bounds = new Bounds(c, sz),
                     Velocity = Vector2.zero,
                     Acceleration = Vector2.zero,
+                    ActiveFromDelay = 0.15f,
                     IsHazard = true,
                     IsSynthetic = true
                 };
@@ -227,7 +229,7 @@ namespace CupheadBot
                 // Only inject synthetic warning beam before the real collider activates
                 if (beamCol.enabled && beamCol.gameObject.activeInHierarchy) continue;
 
-                if (!IsLaserThreatening(anim, level.leader.IsAttacking, lasersToShoot, i, out _, out _, out _))
+                if (!IsLaserThreatening(anim, level.leader.IsAttacking, lasersToShoot, i, out bool isExplicitWarning, out bool isFiringOnly, out _))
                     continue;
 
                 if (!TryGetBeamGeometry(beamCol, out Vector2 center, out Vector2 half, out float angleRad))
@@ -238,9 +240,18 @@ namespace CupheadBot
                 float aabbHalfX = absCos * half.x + absSin * half.y;
                 float aabbHalfY = absSin * half.x + absCos * half.y;
 
-                // Skip horizontal beams here handled by prejump timing so the bot doesnt jump too early
-                if (aabbHalfX > 360f && aabbHalfY < 90f)
-                    continue;
+                bool isHorizontal = aabbHalfX > 360f && aabbHalfY < 90f;
+                float activeDelay = 0f;
+                if (isHorizontal)
+                {
+                    activeDelay = isFiringOnly ? 0f : Mathf.Max(0f, _warningDuration - _horzWarningElapsed);
+                }
+                else if (isExplicitWarning)
+                {
+                    var info = anim.GetCurrentAnimatorStateInfo(0);
+                    float remainingFrac = Mathf.Clamp01(1f - info.normalizedTime);
+                    activeDelay = Mathf.Max(0f, _warningDuration * remainingFrac);
+                }
 
                 Vector2 paddedHalf = half + new Vector2(14f, 14f);
                 bool isObb = Mathf.Abs(Mathf.DeltaAngle(beamCol.transform.eulerAngles.z, 0f)) > 2f;
@@ -257,6 +268,7 @@ namespace CupheadBot
                     ObbCenter = center,
                     ObbHalfSize = paddedHalf,
                     ObbAngleRad = angleRad,
+                    ActiveFromDelay = activeDelay,
                     IsHazard = true,
                     IsSynthetic = true
                 };

@@ -131,102 +131,281 @@ namespace CupheadBot
             return best;
         }
 
-        public static float ScoreIntermediate(WorldState state, in PlaneSimState s, in ScoringContext ctx)
+        public static ScoreRank ScoreIntermediate(WorldState state, in PlaneSimState s, in ScoringContext ctx)
         {
-            float score = (s.FirstHitTick < 999)
-                ? (-100000f + s.FirstHitTick * 1000f - s.HitCount * 150f)
-                : 100000f;
+            bool anyHard = s.HardHitCount > 0 || s.FirstHitTick < 18;
+            bool anySoft = s.SoftHitCount > 0;
+            bool anyHit = anyHard || anySoft;
 
-            score += Mathf.Clamp(s.MinHazardDist, 0f, 100f) * 2.2f;
-            if (s.FirstHitTick >= 999 && s.MinHazardDist < 22f)
-                score -= (22f - s.MinHazardDist) * 30f;
+            int survival = ComputeSurvivalRank(anyHard, anySoft, false, 0);
+            float utility = ScoreSurvivalUtility(
+                anyHard,
+                anySoft,
+                anyHit ? s.FirstHitTick : 999,
+                s.HitCount,
+                s.MinHazardDist,
+                s.MinPostUnshrinkDist);
 
-            if (s.MinPostUnshrinkDist < 25f)
-                score -= (25f - s.MinPostUnshrinkDist) * 200f;
+            TacticalResult tactical = EvaluateTacticalConstraints(state, s.Pos, in ctx);
+            utility += tactical.Utility;
 
-            score += ScoreTacticalConstraints(state, s.Pos, in ctx);
+            utility += EvaluateCombatPositioning(state, s.Pos, in ctx);
 
-            if (s.TouchedParrySwitch && s.FirstHitTick >= 999)
-                score += 8000f;
+            if (s.TouchedParrySwitch && !anyHit)
+                utility += 8000f;
 
             if (ctx.SeekObjective)
             {
                 float d = (s.MinParrySwitchDist < 9000f) ? s.MinParrySwitchDist : Vector2.Distance(s.Pos, ctx.ObjectivePos);
-                score -= d * 1.8f;
-            }
-            else
-            {
-                score -= Mathf.Abs(s.Pos.x - ctx.IdealX) * 0.35f;
-                score -= Mathf.Abs(s.Pos.y - ctx.IdealY) * 0.25f;
+                utility -= d * 1.8f;
             }
 
-            return score;
+            if (s.ShrinkState == PlanePlayerAnimationController.ShrinkStates.Shrunk && s.MinHazardDist > 70f)
+            {
+                float margin = Mathf.Clamp(s.MinHazardDist - 70f, 0f, 200f);
+                utility -= state.PlaneShrunk ? margin * 0.1f : 40f + margin * 0.5f;
+            }
+
+            if (s.ShrinkState == PlanePlayerAnimationController.ShrinkStates.Cooldown && s.MinHazardDist < 70f)
+                utility -= (70f - s.MinHazardDist) * 4f;
+
+            return new ScoreRank(survival, tactical.ConstraintRank, utility);
         }
 
-        public static float Score(
+        public static ScoreRank ScorePreliminary(
             WorldState state,
             int rootIdx,
             in PlaneSimResult res,
             in ScoringContext ctx)
         {
-            // Tier 1: Survival
-            float score = res.AnyHit
-                ? (-100000f + res.FirstHitTick * 1000f - res.HitCount * 150f)
-                : 100000f;
+            return ScoreCore(state, rootIdx, in res, in ctx, false, out _);
+        }
 
-            score += Mathf.Clamp(res.MinHazardDist, 0f, 110f) * 2.4f;
-            if (!res.AnyHit && res.MinHazardDist < 24f)
-                score -= (24f - res.MinHazardDist) * 35f;
+        public static ScoreRank ScorePreliminary(
+            WorldState state,
+            int rootIdx,
+            in PlaneSimResult res,
+            in ScoringContext ctx,
+            out ScoreBreakdown breakdown)
+        {
+            return ScoreCore(state, rootIdx, in res, in ctx, false, out breakdown);
+        }
 
-            if (res.MinPostUnshrinkDist < 32f)
-                score -= (32f - res.MinPostUnshrinkDist) * 220f;
+        public static ScoreRank Score(
+            WorldState state,
+            int rootIdx,
+            in PlaneSimResult res,
+            in ScoringContext ctx)
+        {
+            return ScoreCore(state, rootIdx, in res, in ctx, true, out _);
+        }
 
-            // Tier 2: Hard tactical constraints & wall avoidance
-            score += ScoreTacticalConstraints(state, res.EndPos, in ctx);
+        public static ScoreRank Score(
+            WorldState state,
+            int rootIdx,
+            in PlaneSimResult res,
+            in ScoringContext ctx,
+            out ScoreBreakdown breakdown)
+        {
+            return ScoreCore(state, rootIdx, in res, in ctx, true, out breakdown);
+        }
 
-            // Tier 3: Objectives, parries & combat positioning
+        private static ScoreRank ScoreCore(
+            WorldState state,
+            int rootIdx,
+            in PlaneSimResult res,
+            in ScoringContext ctx,
+            bool includeTerminal,
+            out ScoreBreakdown breakdown)
+        {
+            bool anyHard = res.AnyHardHit;
+            bool anySoft = res.AnySoftHit;
+            bool anyHit = res.AnyHit;
+            bool terminalChecked = includeTerminal && res.TerminalChecked;
+
+            // Tier 1: survival (lexicographic)
+            int survival = ComputeSurvivalRank(anyHard, anySoft, terminalChecked, res.EscapeWays);
+            float survivalUtil = ScoreSurvivalUtility(
+                anyHard,
+                anySoft,
+                anyHit ? res.FirstHitTick : 999,
+                res.HitCount,
+                res.MinHazardDist,
+                res.MinPostUnshrinkDist);
+
+            // Tier 2: hard tactical constraints (lexicographic)
+            TacticalResult tactical = EvaluateTacticalConstraints(state, res.EndPos, in ctx);
+            float tacticalUtil = tactical.Utility;
+
+            float terminalUtil = 0f;
+            if (terminalChecked && res.EscapeWays > 0)
+                terminalUtil = res.BestTerminalScore * 0.25f;
+
+            // Tier 3: combat positioning, objectives, parries & hints
+            float combatUtil = EvaluateCombatPositioning(state, res.EndPos, in ctx);
+            float objectiveUtil = 0f;
+
             if (res.TouchedParrySwitch && !res.AnyHit)
-                score += 8000f;
+                objectiveUtil += 8000f;
 
             if (res.TouchedParry && !res.AnyHit && res.MinHazardDist > 22f)
-                score += 650f;
+                objectiveUtil += 650f;
 
             if (ctx.SeekObjective)
             {
                 float d = (res.MinParrySwitchDist < 9000f) ? res.MinParrySwitchDist : Vector2.Distance(res.EndPos, ctx.ObjectivePos);
-                score -= d * 2.2f;
-            }
-            else
-            {
-                float xWeight = BossHints.Current.HasPreferredX ? 0.85f : 0.40f;
-                float yWeight = BossHints.Current.HasPreferredY ? 0.90f : (ctx.IsBombWeapon ? 0.45f : 0.22f);
-                score -= Mathf.Abs(res.EndPos.x - ctx.IdealX) * xWeight;
-                score -= Mathf.Abs(res.EndPos.y - ctx.IdealY) * yWeight;
+                objectiveUtil -= d * 2.2f;
             }
 
-            // Tier 4: Shrink discipline (avoid shrinking when safe, avoid exiting shrink into danger)
+            // Tier 4: context-aware shrink discipline / resource costs
+            float resourceCost = 0f;
             bool rootShrink = PlaneManeuvers.All[rootIdx].Shrink;
             if (rootShrink)
             {
-                if (res.MinHazardDist > 70f) score -= 180f;
-                else if (!state.PlaneShrunk) score -= 30f;
+                bool alreadyShrunk = state.PlaneShrunk;
+                if (res.MinHazardDist > 70f)
+                {
+                    float margin = Mathf.Clamp(res.MinHazardDist - 70f, 0f, 200f);
+                    if (alreadyShrunk)
+                        resourceCost += margin * 0.1f;       // stay shrunk through short lulls; no forced unshrink cycle
+                    else
+                        resourceCost += 40f + margin * 0.5f; // starting shrink with no threat is wasteful
+                }
+                else if (!alreadyShrunk)
+                {
+                    resourceCost += 30f;
+                }
             }
-            if (res.EndInCooldown && res.MinHazardDist < 42f)
-                score -= (42f - res.MinHazardDist) * 18f;
+            if (res.EndInCooldown && res.MinHazardDist < 70f)
+                resourceCost += (70f - res.MinHazardDist) * 8f;
+
+            float utility = survivalUtil + tacticalUtil + terminalUtil + combatUtil +
+                            objectiveUtil - resourceCost;
+
+            breakdown = new ScoreBreakdown
+            {
+                SurvivalUtil = survivalUtil,
+                TacticalUtil = tacticalUtil,
+                TerminalUtil = terminalUtil,
+                CombatUtil = combatUtil,
+                ObjectiveUtil = objectiveUtil,
+                ResourceCost = resourceCost,
+                WarmStartBonus = 0f
+            };
+
+            return new ScoreRank(survival, tactical.ConstraintRank, utility);
+        }
+
+        private static int ComputeSurvivalRank(
+            bool anyHard,
+            bool anySoft,
+            bool terminalChecked,
+            int escapeWays)
+        {
+            // Higher is better:
+            // 4 = clean, at least two escape routes (or terminal not evaluated yet)
+            // 3 = clean, exactly one escape route
+            // 2 = clean but trapped (0 escape routes)
+            // 1 = soft hit
+            // 0 = hard hit
+            if (anyHard) return 0;
+            if (anySoft) return 1;
+            if (terminalChecked)
+            {
+                if (escapeWays <= 0) return 2;
+                if (escapeWays == 1) return 3;
+            }
+            return 4;
+        }
+
+        private static float ScoreSurvivalUtility(
+            bool anyHard,
+            bool anySoft,
+            int firstHitTick,
+            int hitCount,
+            float minHazardDist,
+            float minPostUnshrinkDist)
+        {
+            float utility = 0f;
+
+            if (anyHard)
+                utility += firstHitTick * 2000f - hitCount * 200f;
+            else if (anySoft)
+                utility += firstHitTick * 600f;
+
+            if (minPostUnshrinkDist < 24f)
+            {
+                utility -= (24f - minPostUnshrinkDist) * 550f;
+                if (minPostUnshrinkDist < 14f)
+                    utility -= 1200f;
+            }
+
+            if (!anyHard && !anySoft && minHazardDist < 22f)
+            {
+                utility -= (22f - minHazardDist) * 50f;
+                if (minHazardDist < 8f)
+                    utility -= 1200f;
+            }
+
+            return utility;
+        }
+
+        private struct TacticalResult
+        {
+            public int ConstraintRank;
+            public float Utility;
+        }
+
+        public static float EvaluateCombatPositioning(WorldState state, Vector2 pos, in ScoringContext ctx)
+        {
+            float xWeight = BossHints.Current.HasPreferredX ? 0.85f : 0.40f;
+            float yWeight = BossHints.Current.HasPreferredY ? 0.90f : (ctx.IsBombWeapon ? 0.45f : 0.22f);
+
+            float score = -Mathf.Abs(pos.x - ctx.IdealX) * xWeight;
+            score -= Mathf.Abs(pos.y - ctx.IdealY) * yWeight;
+
+            if (ctx.HasTarget)
+            {
+                Vector2 pCenter = new Vector2(pos.x - 10f, pos.y + 20f);
+                Vector2 target = ctx.BestTargetPos;
+                float dx = target.x - pCenter.x;
+                float dy = target.y - pCenter.y;
+
+                if (ctx.IsBombWeapon)
+                {
+                    // Bombs arc downward, so prefer being above/left-below the target with a clear drop
+                    if (dy > 80f && dx > -160f && dx < 280f)
+                        score += 45f;
+                }
+                else
+                {
+                    float absDy = Mathf.Abs(dy);
+                    if (absDy < 85f) score += 55f;
+                    else if (absDy > 230f) score -= (absDy - 230f) * 0.15f;
+                    if (dx > -40f && dx < 560f) score += 35f;
+                }
+            }
 
             return score;
         }
 
-        private static float ScoreTacticalConstraints(WorldState state, Vector2 pos, in ScoringContext ctx)
+        private static TacticalResult EvaluateTacticalConstraints(WorldState state, Vector2 pos, in ScoringContext ctx)
         {
+            int constraintRank = 2;
             float score = 0f;
 
             if (BossHints.Current.HasSafeBounds)
             {
                 if (pos.x < BossHints.Current.SafeLeft)
-                    score -= 3500f + (BossHints.Current.SafeLeft - pos.x) * 8f;
+                {
+                    constraintRank--;
+                    score -= 12000f + (BossHints.Current.SafeLeft - pos.x) * 20f;
+                }
                 else if (pos.x > BossHints.Current.SafeRight)
-                    score -= 3500f + (pos.x - BossHints.Current.SafeRight) * 8f;
+                {
+                    constraintRank--;
+                    score -= 12000f + (pos.x - BossHints.Current.SafeRight) * 20f;
+                }
             }
 
             // Penalize pinning against edges where dodging options disappear
@@ -243,24 +422,38 @@ namespace CupheadBot
             if (groundDist < 55f) score -= (55f - groundDist) * 7.5f;
 
             int colCount = BossHints.Current.AvoidColumnCount;
+            bool inAvoidColumn = false;
             for (int i = 0; i < colCount; i++)
             {
                 if (!BossHints.Current.GetAvoidColumn(i, out float ax, out float ahw)) continue;
                 float dx = Mathf.Abs(pos.x - ax);
                 if (dx < ahw)
-                    score -= 1200f + (ahw - dx) * 10f;
+                {
+                    inAvoidColumn = true;
+                    score -= 3500f + (ahw - dx) * 12f;
+                }
             }
+            if (inAvoidColumn) constraintRank--;
 
             int avoidYCount = BossHints.Current.AvoidPlaneYCount;
+            bool inAvoidY = false;
             for (int i = 0; i < avoidYCount; i++)
             {
                 if (!BossHints.Current.GetAvoidPlaneY(i, out float ay, out float ahh)) continue;
                 float dy = Mathf.Abs((pos.y + 20f) - ay);
                 if (dy < ahh)
-                    score -= 1400f + (ahh - dy) * 12f;
+                {
+                    inAvoidY = true;
+                    score -= 3500f + (ahh - dy) * 14f;
+                }
             }
+            if (inAvoidY) constraintRank--;
 
-            return score;
+            return new TacticalResult
+            {
+                ConstraintRank = constraintRank,
+                Utility = score
+            };
         }
     }
 }

@@ -13,17 +13,18 @@ namespace CupheadBot
             bool parry,
             bool bestSafe,
             float bestMinDist,
+            bool panicSuper,
             out bool shoot,
             out bool super,
             out bool switchWeapon)
         {
             shoot = !BossHints.Current.HoldFire;
-            super = false;
+            super = panicSuper;
             switchWeapon = false;
 
             if (_switchCooldown > 0) _switchCooldown--;
 
-            if (state.Targets.Count == 0 || state.PlaneIsStoned)
+            if (BossHints.Current.HoldFire || state.Targets.Count == 0 || state.PlaneIsStoned)
             {
                 _wasSwitchPressed = false;
                 return;
@@ -55,16 +56,25 @@ namespace CupheadBot
             _wasSwitchPressed = switchWeapon;
 
             // Super / EX decision (only when safe, unshrunk, and not busy/parrying)
-            if (bestSafe && bestMinDist > 125f &&
+            if (bestSafe &&
                 !wantShrink && !state.PlaneShrunk && !state.PlaneParrying && !state.PlaneWeaponBusy && !parry &&
                 state.EquippedCharm != Charm.charm_EX)
             {
                 if (state.SuperMeter >= 50f)
                 {
-                    if (d.x > -100f && d.x < 680f)
-                        super = true;
+                    if (state.IsChalice)
+                    {
+                        if (bestMinDist > 125f && d.x > -100f && d.x < 680f)
+                            super = true;
+                    }
+                    else
+                    {
+                        // PlaneSuperBomb leaves the player vulnerable for up to 3s until impact
+                        if (bestMinDist > 165f && d.x > -60f && d.x < 520f)
+                            super = true;
+                    }
                 }
-                else if (state.SuperMeter >= 10f)
+                else if (state.SuperMeter >= 10f && bestMinDist > 125f)
                 {
                     if (isBomb)
                     {

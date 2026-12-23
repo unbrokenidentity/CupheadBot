@@ -21,6 +21,18 @@ namespace CupheadBot
                 _desiredButtons[idx] = pressed;
         }
 
+        public static bool GetCurrentButton(CupheadButton button)
+        {
+            int idx = (int)button;
+            return idx >= 0 && idx < _currentButtons.Length && _currentButtons[idx];
+        }
+
+        public static bool GetSimulatedButtonDown(CupheadButton button)
+        {
+            int idx = (int)button;
+            return idx >= 0 && idx < _currentButtons.Length && _currentButtons[idx] && !_prevButtons[idx];
+        }
+
         public static void ClearAll()
         {
             AxisX = 0f;
@@ -108,6 +120,25 @@ namespace CupheadBot
                     return false;
                 }
                 return true;
+            }
+        }
+
+        [HarmonyPatch(typeof(Player), "GetAnyButtonDown", new Type[0])]
+        private static class Patch_GetAnyButtonDown
+        {
+            private static bool Prefix(Player __instance, ref bool __result)
+            {
+                if (!IsControlling() || !IsPlayerOne(__instance)) return true;
+                for (int i = 0; i < _currentButtons.Length; i++)
+                {
+                    if (_currentButtons[i] && !_prevButtons[i])
+                    {
+                        __result = true;
+                        return false;
+                    }
+                }
+                __result = false;
+                return false;
             }
         }
 

@@ -27,6 +27,21 @@ namespace CupheadBot
         public float OrbitAngleRad;
         public float OrbitOmegaRad;
 
+        // Exact projectile kinematics for sine, bouncing, and homing projectiles
+        public bool IsSineProjectile;
+        public Vector2 SineNormal;
+        public float SineAngle;
+        public float SineOmega;
+        public float SineSize;
+
+        public bool BounceInArena;
+
+        public bool IsHoming;
+        public Vector2 HomingDir;
+        public float HomingSpeed;
+        public float HomingRotSpeed;
+        public Vector2 HomingTarget;
+
         // Generic kinematics overrides set by BossHints (0 = default heuristic, < 0 = uncapped)
         public float MaxVelPredictT;
         public float MaxAccPredictT;
@@ -41,6 +56,19 @@ namespace CupheadBot
         public float ExpandXSpeed;
         public float ExpandXMax;
         public float ExpandXDelay;
+
+        // Time windows (seconds): 0 from-delay = active immediately; <= 0 until = active forever
+        public float ActiveFromDelay;
+        public float ActiveUntilTime;
+
+        // Platform lifetime timing (seconds)
+        public float PlatformMaxTime;
+        public float PlatformDyingAtTime;
+
+        // Smooth root-driven hazard prediction (avoids 24fps collider animation jitter)
+        public bool HasSmoothRoot;
+        public Vector2 RootSmoothPos;
+        public Vector2 RootLocalOffset;
 
         public bool IsHazard;
         public bool IsParryable;
@@ -66,6 +94,10 @@ namespace CupheadBot
         public bool FloorIsDangerous;
         public float PitY;
 
+        public Rect CameraBounds;
+        public float CameraRotationZ;
+        public bool CameraRotates;
+
         public Vector2 PlayerPos;
         public Bounds PlayerBounds;
         public int PlayerHP;
@@ -76,6 +108,11 @@ namespace CupheadBot
         public bool HasSmokeDash;
         public bool HasFloatCharm;
         public bool IsChalice;
+        public bool IsChaliceDuckDash;
+        public bool ChaliceShieldOn;
+        public float FacingDir;
+        public bool ChaliceParryCooldown;
+        public float ChaliceParryCooldownTimer;
         public bool IsChessBoss;
         public bool ControlsReversed;
 
@@ -84,6 +121,7 @@ namespace CupheadBot
         public Weapon SecondaryWeapon;
         public Super EquippedSuper;
         public Charm EquippedCharm;
+        public int CurseCharmLevel;
 
         public bool Grounded;
         public bool Dashing;
@@ -112,6 +150,28 @@ namespace CupheadBot
         public Weapon PlaneWeapon;
         public bool PlaneCanSwitchToBomb;
         public Vector2 PlaneTargetPos;
+        public Vector2 PlaneExternalForce;
+
+        // Extended telemetry fields (zero-alloc enums/ints/bools)
+        public LevelPlayerColliderManager.State GroundColliderState;
+        public PlanePlayerColliderManager.State PlaneColliderState;
+        public LevelPlayerParryController.ParryState GroundParryControllerState;
+        public bool ParryAttackUsed;
+        public int MotorBufferedInputId; // -1 = none
+        public float MotorBufferedTimer;
+        public bool MotorAllowInput;
+        public LevelPlayerMotor.HitManager.State GroundHitState;
+        public float GroundForceX;
+        public float AirForceX;
+        public bool WeaponIsShooting;
+        public bool WeaponExFiring;
+        public bool WeaponExAirAble;
+        public bool PlaneDamageStun;
+        public string BossStateName;
+        public string ColliderStateName;
+        public string ParryControllerStateName;
+        public string BufferedInputName;
+        public float BufferTimer;
 
         public float BossRemainingHP;
         public float BossMaxHP;

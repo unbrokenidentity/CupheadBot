@@ -175,5 +175,9 @@ namespace CupheadBot
         public virtual void PostProcessEntities(WorldState state) { }
 
         public virtual bool IsPlatformDying(WorldState state, TrackedEntity plat) => false;
+
+        public virtual string GetDebugState() => string.Empty;
+
+        public virtual string GetDebugState(WorldState state) => GetDebugState();
     }
 }

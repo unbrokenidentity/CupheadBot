@@ -14,9 +14,14 @@ namespace CupheadBot
         private static readonly Dictionary<int, Vector2> _currPositions = new Dictionary<int, Vector2>(256);
         private static readonly Dictionary<int, Vector2> _prevVelocities = new Dictionary<int, Vector2>(256);
         private static readonly Dictionary<int, Vector2> _currVelocities = new Dictionary<int, Vector2>(256);
+        private static readonly Dictionary<int, float> _prevMoveFixedTime = new Dictionary<int, float>(256);
+        private static readonly Dictionary<int, float> _currMoveFixedTime = new Dictionary<int, float>(256);
+        private static int _prevScanFrameCount = -1;
 
         private static readonly Dictionary<int, Vector2> _prevRootPositions = new Dictionary<int, Vector2>(64);
         private static readonly Dictionary<int, Vector2> _currRootPositions = new Dictionary<int, Vector2>(64);
+        private static readonly Dictionary<int, Vector2> _prevRootObjPositions = new Dictionary<int, Vector2>(256);
+        private static readonly Dictionary<int, Vector2> _currRootObjPositions = new Dictionary<int, Vector2>(256);
         private static readonly Dictionary<int, Vector2> _prevRootVels = new Dictionary<int, Vector2>(64);
         private static readonly Dictionary<int, Vector2> _currRootVels = new Dictionary<int, Vector2>(64);
         private static readonly Dictionary<int, float> _prevOrbitAngles = new Dictionary<int, float>(64);
@@ -33,6 +38,8 @@ namespace CupheadBot
             typeof(CollisionChild).GetField("collisionParent", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo _bpAccumGravField =
             typeof(BasicProjectile).GetField("_accumulativeGravity", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo _cloudSpeedField =
+            typeof(DragonLevelCloudPlatform).GetField("speed", BindingFlags.Instance | BindingFlags.NonPublic);
 
         // Exact physics fields for custom boss projectiles
         private static readonly FieldInfo _gnomeProjSpeedField =
@@ -78,7 +85,10 @@ namespace CupheadBot
                 _cachedRumWorm = null;
                 _prevPositions.Clear();
                 _prevVelocities.Clear();
+                _prevMoveFixedTime.Clear();
+                _prevScanFrameCount = -1;
                 _prevRootPositions.Clear();
+                _prevRootObjPositions.Clear();
                 _prevRootVels.Clear();
                 _prevOrbitAngles.Clear();
                 _prevLaserAngles.Clear();
@@ -92,12 +102,18 @@ namespace CupheadBot
         {
             _currPositions.Clear();
             _currVelocities.Clear();
+            _currMoveFixedTime.Clear();
             _currRootPositions.Clear();
+            _currRootObjPositions.Clear();
             _currRootVels.Clear();
             _currOrbitAngles.Clear();
             _currLaserAngles.Clear();
             _currLaserOmegas.Clear();
 
+            int curFrame = Time.frameCount;
+            bool sameRenderFrame = (curFrame == _prevScanFrameCount);
+            _prevScanFrameCount = curFrame;
+            float nowFixed = Time.fixedTime;
             float dt = Mathf.Max(Time.fixedDeltaTime, 0.0001f);
             float arenaWidth = Mathf.Max(400f, state.ArenaRight - state.ArenaLeft);
             bool instantFullFloorHazard = false;
@@ -128,32 +144,112 @@ namespace CupheadBot
                                      col.GetComponent<ClownLevelRiders>() != null ||
                                      col.CompareTag("EnemyProjectile");
                 var platform = isHazardChild ? null : col.GetComponentInParent<LevelPlatform>();
+                var proj = col.GetComponentInParent<AbstractProjectile>();
                 int id = col.GetInstanceID();
                 Vector2 center = GetColliderCenter(col, out bool isObb, out Vector2 obbHalf, out float obbRad);
                 _currPositions[id] = center;
 
+                bool useSmoothRoot = platform == null && proj == null;
+                Vector2 rootObjPos = center;
+                bool hasPrevRootObjPos = false;
+                Vector2 prevRootObjPos = Vector2.zero;
+                if (useSmoothRoot)
+                {
+                    // Track the collider's actual world center: boss colliders (Dragon Torch/layers,
+                    // etc.) animate BoxCollider2D.offset/size while their transform stays stationary,
+                    // so tracking transform.position gave a false v=(0,0).
+                    rootObjPos = center;
+                    _currRootObjPositions[id] = rootObjPos;
+                    hasPrevRootObjPos = _prevRootObjPositions.TryGetValue(id, out prevRootObjPos);
+                }
+
                 bool hasPrevPos = _prevPositions.TryGetValue(id, out Vector2 prevPos);
                 bool hasPrevVel = _prevVelocities.TryGetValue(id, out Vector2 prevVel);
+                bool hasPrevMoveTime = _prevMoveFixedTime.TryGetValue(id, out float prevMoveTime);
                 Vector2 vel = Vector2.zero;
                 Vector2 accel = Vector2.zero;
 
-                if (hasPrevPos)
+                if (useSmoothRoot && hasPrevRootObjPos)
                 {
-                    Vector2 rawVel = (center - prevPos) / dt;
-                    // Reject huge single-frame teleports (>80 px/tick) while allowing 24fps stepped boss animations
-                    if (rawVel.sqrMagnitude > 4800f * 4800f)
+                    Vector2 delta = rootObjPos - prevRootObjPos;
+                    if (delta.sqrMagnitude < 0.0001f)
                     {
-                        vel = hasPrevVel ? prevVel : Vector2.zero;
+                        float sinceMove = hasPrevMoveTime ? (nowFixed - prevMoveTime) : 999f;
+                        if (sameRenderFrame || sinceMove <= 0.045f)
+                        {
+                            vel = hasPrevVel ? prevVel : Vector2.zero;
+                            if (hasPrevMoveTime) _currMoveFixedTime[id] = prevMoveTime;
+                        }
+                        else
+                        {
+                            vel = hasPrevVel ? prevVel * 0.5f : Vector2.zero;
+                            if (vel.sqrMagnitude < 4f) vel = Vector2.zero;
+                            _currMoveFixedTime[id] = nowFixed;
+                        }
                     }
                     else
                     {
-                        vel = hasPrevVel ? Vector2.Lerp(prevVel, rawVel, 0.5f) : rawVel;
-                        if (hasPrevVel)
+                        float moveDt = hasPrevMoveTime ? Mathf.Clamp(nowFixed - prevMoveTime, dt, 0.5f) : dt;
+                        Vector2 rawVel = delta / moveDt;
+                        if (rawVel.sqrMagnitude > 4800f * 4800f)
                         {
-                            Vector2 rawAccel = (rawVel - prevVel) / dt;
-                            if (rawAccel.sqrMagnitude < 7500f * 7500f)
-                                accel = rawAccel * 0.5f;
+                            vel = hasPrevVel ? prevVel : Vector2.zero;
                         }
+                        else
+                        {
+                            vel = hasPrevVel ? Vector2.Lerp(prevVel, rawVel, 0.5f) : rawVel;
+                            if (hasPrevVel)
+                            {
+                                Vector2 rawAccel = (rawVel - prevVel) / moveDt;
+                                if (rawAccel.sqrMagnitude < 7500f * 7500f)
+                                    accel = rawAccel * 0.5f;
+                            }
+                        }
+                        _currMoveFixedTime[id] = nowFixed;
+                    }
+                    _currVelocities[id] = vel;
+                }
+                else if (useSmoothRoot)
+                {
+                    _currMoveFixedTime[id] = nowFixed;
+                }
+                else if (hasPrevPos)
+                {
+                    Vector2 delta = center - prevPos;
+                    if (delta.sqrMagnitude < 0.0001f && sameRenderFrame)
+                    {
+                        vel = hasPrevVel ? prevVel : Vector2.zero;
+                        if (hasPrevMoveTime) _currMoveFixedTime[id] = prevMoveTime;
+                    }
+                    else
+                    {
+                        float moveDt = hasPrevMoveTime ? Mathf.Clamp(nowFixed - prevMoveTime, dt, 0.5f) : dt;
+                        Vector2 rawVel = delta / moveDt;
+                        // Reject huge single-frame teleports (>80 px/tick) while allowing 24fps stepped boss animations
+                        if (rawVel.sqrMagnitude > 4800f * 4800f)
+                        {
+                            vel = hasPrevVel ? prevVel : Vector2.zero;
+                        }
+                        else
+                        {
+                            if (platform != null && hasPrevVel)
+                            {
+                                vel = (rawVel.sqrMagnitude < 1f && prevVel.sqrMagnitude > 100f)
+                                    ? prevVel
+                                    : Vector2.Lerp(prevVel, rawVel, 0.2f);
+                            }
+                            else
+                            {
+                                vel = hasPrevVel ? Vector2.Lerp(prevVel, rawVel, 0.5f) : rawVel;
+                                if (hasPrevVel && platform == null)
+                                {
+                                    Vector2 rawAccel = (rawVel - prevVel) / moveDt;
+                                    if (rawAccel.sqrMagnitude < 7500f * 7500f)
+                                        accel = rawAccel * 0.5f;
+                                }
+                            }
+                        }
+                        _currMoveFixedTime[id] = nowFixed;
                     }
                     _currVelocities[id] = vel;
                 }
@@ -161,6 +257,11 @@ namespace CupheadBot
                 {
                     vel = col.attachedRigidbody.velocity;
                     _currVelocities[id] = vel;
+                    _currMoveFixedTime[id] = nowFixed;
+                }
+                else
+                {
+                    _currMoveFixedTime[id] = nowFixed;
                 }
 
                 bool isCircle = col is CircleCollider2D;
@@ -179,11 +280,20 @@ namespace CupheadBot
                     IsObb = isObb,
                     ObbCenter = center,
                     ObbHalfSize = obbHalf,
-                    ObbAngleRad = obbRad
+                    ObbAngleRad = obbRad,
+                    HasSmoothRoot = useSmoothRoot,
+                    RootSmoothPos = rootObjPos,
+                    RootLocalOffset = useSmoothRoot ? (center - rootObjPos) : Vector2.zero
                 };
 
                 if (platform != null)
                 {
+                    if (platform is DragonLevelCloudPlatform cloudPlat && _cloudSpeedField != null)
+                    {
+                        float cloudSpd = ReadFloat(_cloudSpeedField, cloudPlat);
+                        entity.Velocity = new Vector2(-DragonLevel.SPEED * cloudSpd, 0f);
+                        entity.Acceleration = Vector2.zero;
+                    }
                     entity.IsPlatform = true;
                     entity.CanFallThrough = platform.canFallThrough;
                     state.Platforms.Add(entity);
@@ -221,14 +331,14 @@ namespace CupheadBot
                     state.Targets.Add(entity);
                 }
 
-                var proj = col.GetComponentInParent<AbstractProjectile>();
-                if (proj != null && !proj.dead)
+                var projRef = proj;
+                if (projRef != null && !projRef.dead)
                 {
                     entity.RootInstanceId = proj.gameObject.GetInstanceID();
                     if (proj.CanParry)
                         entity.IsParryable = true;
 
-                    ExtractExactProjectileKinematics(proj, hasPrevPos, id, center, dt, ref entity);
+                    ExtractExactProjectileKinematics(proj, state, hasPrevPos, id, center, dt, ref entity);
                 }
                 else
                 {
@@ -291,12 +401,12 @@ namespace CupheadBot
                             var l2 = _wormLaser2Field?.GetValue(_cachedRumWorm) as RumRunnersLevelLaser;
                             if (grammoLaser == l1 && _wormSpeed1Field != null)
                             {
-                                omega = (float)_wormSpeed1Field.GetValue(_cachedRumWorm) * Mathf.Deg2Rad;
+                                omega = ReadFloat(_wormSpeed1Field, _cachedRumWorm) * Mathf.Deg2Rad;
                                 hasExactOmega = true;
                             }
                             else if (grammoLaser == l2 && _wormSpeed2Field != null)
                             {
-                                omega = (float)_wormSpeed2Field.GetValue(_cachedRumWorm) * Mathf.Deg2Rad;
+                                omega = ReadFloat(_wormSpeed2Field, _cachedRumWorm) * Mathf.Deg2Rad;
                                 hasExactOmega = true;
                             }
                         }
@@ -416,9 +526,17 @@ namespace CupheadBot
             foreach (var kv in _currVelocities)
                 _prevVelocities[kv.Key] = kv.Value;
 
+            _prevMoveFixedTime.Clear();
+            foreach (var kv in _currMoveFixedTime)
+                _prevMoveFixedTime[kv.Key] = kv.Value;
+
             _prevRootPositions.Clear();
             foreach (var kv in _currRootPositions)
                 _prevRootPositions[kv.Key] = kv.Value;
+
+            _prevRootObjPositions.Clear();
+            foreach (var kv in _currRootObjPositions)
+                _prevRootObjPositions[kv.Key] = kv.Value;
 
             _prevRootVels.Clear();
             foreach (var kv in _currRootVels)

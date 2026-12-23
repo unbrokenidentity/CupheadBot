@@ -14,37 +14,57 @@ namespace CupheadBot
         public const float ChaliceSecondJumpPower = -0.55f;
         public const float ParryBouncePower = -1f;
         public const float DashSpeed = 1100f;
-        public const float DashTime = 0.3f;
+        // 0.295f matches Cuphead's 17 movement ticks (~311.7 px) without IEEE-754 float overshoot to 18 ticks
+        public const float DashTime = 0.295f;
 
-        public static void StartDashIfRequested(GroundManeuver man, ref SimState s)
+        public static void StartDashIfRequested(WorldState state, GroundManeuver man, ref SimState s)
         {
-            if (man == GroundManeuver.DashLeft && !s.Dashing && !s.DashStarting)
+            bool isDuckDash = man == GroundManeuver.DuckDashLeft || man == GroundManeuver.DuckDashRight;
+            bool isRegularDash = man == GroundManeuver.DashLeft || man == GroundManeuver.DashRight;
+            if ((!isDuckDash && !isRegularDash) || s.Dashing || s.DashStarting)
+                return;
+
+            s.DashStarting = true;
+            s.CanAirDash = false;
+            s.DashDir = (man == GroundManeuver.DashLeft || man == GroundManeuver.DuckDashLeft) ? -1 : 1;
+            s.DashTimer = 0f;
+            s.IsChaliceDuckDash = isDuckDash;
+
+            if (s.JumpState == LevelPlayerMotor.JumpManager.State.Hold)
             {
-                s.DashStarting = true;
-                s.CanAirDash = false;
-                s.DashDir = -1;
-                s.DashTimer = 0f;
+                s.JumpState = LevelPlayerMotor.JumpManager.State.Used;
+                s.JumpHoldTimer = 0f;
             }
-            else if (man == GroundManeuver.DashRight && !s.Dashing && !s.DashStarting)
+
+            if (!isDuckDash && state.IsChalice && !s.Grounded)
             {
-                s.DashStarting = true;
-                s.CanAirDash = false;
-                s.DashDir = 1;
-                s.DashTimer = 0f;
+                s.ChaliceParryCooldown = true;
+                s.ChaliceParryCooldownTimer = 0f;
             }
         }
 
-        public static void StepPlatformCarry(WorldState state, ref SimState s, float futureT, float dt)
+        public static void StepPlatformCarry(WorldState state, ref SimState s, int tick, float dt)
         {
+            // Platform motion does not carry the player while dashing.
+            if (s.Dashing || s.DashStarting)
+                return;
+
             if (s.Grounded && s.PlatIdx >= 0 && s.PlatIdx < SimFrameCache.PlatCount)
             {
-                BakedPlatform p = SimFrameCache.Plats[s.PlatIdx];
-                int tApprox = Mathf.RoundToInt(futureT / dt);
-                float pVelY = (tApprox >= 14) ? 0f : p.VelY;
+                int frameTick = Mathf.Clamp(tick, 0, GroundManeuvers.TotalHorizon - 1);
+                BakedPlatformFrame p = SimFrameCache.PlatFrames[frameTick * SimFrameCache.PlatCount + s.PlatIdx];
+                if (!p.Active)
+                {
+                    s.Grounded = false;
+                    s.PlatIdx = -1;
+                    if (s.JumpState == LevelPlayerMotor.JumpManager.State.Ready)
+                        s.JumpState = LevelPlayerMotor.JumpManager.State.Used;
+                    return;
+                }
+
                 s.Pos.x += p.VelX * dt;
-                s.Pos.y += pVelY * dt;
-                float dx = p.VelX * futureT;
-                if (s.Pos.x < p.MinX + dx - 24.5f || s.Pos.x > p.MaxX + dx + 24.5f)
+                s.Pos.y += p.VelY * dt;
+                if (s.Pos.x < p.MinX - 24.5f || s.Pos.x > p.MaxX + 24.5f)
                 {
                     s.Grounded = false;
                     s.PlatIdx = -1;
@@ -79,13 +99,21 @@ namespace CupheadBot
             float vx = 0f;
             isDashInvulnThisTick = false;
 
+            if (!s.Grounded && !s.Dashing && !s.DashStarting && s.ChaliceParryCooldown)
+            {
+                s.ChaliceParryCooldownTimer += dt;
+                if (s.ChaliceParryCooldownTimer >= PlaneSimulator.ParryCooldownDuration)
+                {
+                    s.ChaliceParryCooldown = false;
+                    s.CanAirDash = true;
+                }
+            }
+
             if (s.DashStarting)
             {
                 s.DashStarting = false;
                 s.Dashing = true;
                 isDashInvulnThisTick = true;
-                if (!s.Grounded)
-                    s.VelYNorm = Mathf.Clamp(s.VelYNorm + deltaVy, -10f, 1f);
             }
             else if (s.Dashing)
             {
@@ -93,6 +121,7 @@ namespace CupheadBot
                 if (s.DashTimer >= DashTime)
                 {
                     s.Dashing = false;
+                    s.IsChaliceDuckDash = false;
                     s.DashTimer = 0f;
                     s.PostDashTicksRemaining = state.HasSmokeDash ? 16 : 8;
                     vx = 0f;
@@ -107,7 +136,7 @@ namespace CupheadBot
             }
             else
             {
-                if (pressJump && s.JumpState == LevelPlayerMotor.JumpManager.State.Ready)
+                if (pressJump && !s.JumpBtnHeld && s.JumpState == LevelPlayerMotor.JumpManager.State.Ready)
                 {
                     s.Grounded = false;
                     s.PlatIdx = -1;
@@ -128,10 +157,14 @@ namespace CupheadBot
                     s.JumpState = LevelPlayerMotor.JumpManager.State.Hold;
                     s.DoubleJumped = true;
                     s.CanAirDash = true;
+                    s.ChaliceParryCooldown = false;
+                    s.ChaliceParryCooldownTimer = 0f;
                     s.VelYNorm = ChaliceSecondJumpPower;
                     s.JumpHoldTimer = dt;
                 }
-                else if (s.JumpState == LevelPlayerMotor.JumpManager.State.Hold)
+
+                // LevelPlayerMotor runs the Hold block on the same tick Jump starts and applies jumpPower once more on release
+                if (s.JumpState == LevelPlayerMotor.JumpManager.State.Hold)
                 {
                     if ((s.JumpHoldTimer >= JumpHoldMin && !holdJump) || s.JumpHoldTimer >= JumpHoldMax)
                     {
@@ -140,9 +173,9 @@ namespace CupheadBot
                     }
                     else
                     {
-                        s.VelYNorm = (state.IsChalice && s.DoubleJumped) ? ChaliceSecondJumpPower : firstJumpPower;
                         s.JumpHoldTimer += dt;
                     }
+                    s.VelYNorm = (state.IsChalice && s.DoubleJumped) ? ChaliceSecondJumpPower : firstJumpPower;
                 }
 
                 if (!s.Grounded)
@@ -182,16 +215,19 @@ namespace CupheadBot
 
             if (!s.Grounded && vy <= 0f && !ignorePlatforms)
             {
-                float platYT = Mathf.Min(nextT, 0.22f);
+                int frameTick = Mathf.Clamp(tick, 0, GroundManeuvers.TotalHorizon - 1);
+                int baseIdx = frameTick * SimFrameCache.PlatCount;
+                // Scale landing sweep with single-tick fall distance so fast falls don't tunnel through platforms
+                float fallStep = Mathf.Max(0f, prevPosY - s.Pos.y);
+                float catchDepth = Mathf.Max(19.5f, fallStep + 12f);
+
                 for (int p = 0; p < SimFrameCache.PlatCount; p++)
                 {
-                    BakedPlatform plat = SimFrameCache.Plats[p];
-                    float dx = plat.VelX * nextT;
-                    float dy = plat.VelY * platYT;
-                    float top = plat.TopY + dy;
-
-                    if (s.Pos.x >= plat.MinX + dx - 24.5f && s.Pos.x <= plat.MaxX + dx + 24.5f &&
-                        prevPosY >= top - 12f && s.Pos.y >= top - 19.5f && s.Pos.y <= top)
+                    BakedPlatformFrame plat = SimFrameCache.PlatFrames[baseIdx + p];
+                    if (!plat.Active) continue;
+                    float top = plat.TopY;
+                    if (s.Pos.x >= plat.MinX - 14f && s.Pos.x <= plat.MaxX + 14f &&
+                        prevPosY >= top - 2f && s.Pos.y >= top - catchDepth && s.Pos.y <= top)
                     {
                         s.Pos.y = top;
                         LandReset(ref s, p);
@@ -202,8 +238,33 @@ namespace CupheadBot
 
             if (state.PitY > -90000f && s.Pos.y <= state.PitY)
             {
-                if (tick < s.FirstHitTick) s.FirstHitTick = tick;
+                if (tick < s.FirstHitTick)
+                {
+                    s.FirstHitTick = tick;
+                    s.FirstHitHazardName = "Pit";
+                    s.FirstHitHazardId = -1;
+                    s.FirstHitSimPos = s.Pos;
+                    s.FirstHitHazPos = s.Pos;
+                }
+                if (tick < s.FirstHardHitTick) s.FirstHardHitTick = tick;
                 s.HitCount += 5;
+                s.HardHitCount += 5;
+                return;
+            }
+
+            if (BossHints.Current.FloorTouchIsHazard && s.Pos.y <= state.ArenaGround)
+            {
+                if (tick < s.FirstHitTick)
+                {
+                    s.FirstHitTick = tick;
+                    s.FirstHitHazardName = "HazardFloor";
+                    s.FirstHitHazardId = -2;
+                    s.FirstHitSimPos = s.Pos;
+                    s.FirstHitHazPos = s.Pos;
+                }
+                if (tick < s.FirstHardHitTick) s.FirstHardHitTick = tick;
+                s.HitCount += 5;
+                s.HardHitCount += 5;
                 return;
             }
 
@@ -241,24 +302,27 @@ namespace CupheadBot
             s.Grounded = true;
             s.PlatIdx = platIdx;
             s.CanAirDash = true;
+            s.ChaliceParryCooldown = false;
+            s.ChaliceParryCooldownTimer = 0f;
+            s.IsChaliceDuckDash = false;
             s.DoubleJumped = false;
             s.FloatTimer = 0f;
             s.VelYNorm = 0f;
             s.JumpState = LevelPlayerMotor.JumpManager.State.Ready;
         }
 
-        public static bool IsFallingOverDanger(WorldState state, bool grounded, float velYNorm, Vector2 pos, float endT)
+        public static bool IsFallingOverDanger(WorldState state, bool grounded, float velYNorm, Vector2 pos, int tick)
         {
             if (grounded || !state.FloorIsDangerous || velYNorm <= 0f || state.GravityReversed)
                 return false;
 
-            float platYT = Mathf.Min(endT, 0.22f);
+            int frameTick = Mathf.Clamp(tick, 0, GroundManeuvers.TotalHorizon - 1);
+            int baseIdx = frameTick * SimFrameCache.PlatCount;
             for (int p = 0; p < SimFrameCache.PlatCount; p++)
             {
-                BakedPlatform plat = SimFrameCache.Plats[p];
-                float dx = plat.VelX * endT;
-                float dy = plat.VelY * platYT;
-                if (pos.x >= plat.MinX + dx - 24.5f && pos.x <= plat.MaxX + dx + 24.5f && plat.TopY + dy <= pos.y + 15f)
+                BakedPlatformFrame plat = SimFrameCache.PlatFrames[baseIdx + p];
+                if (!plat.Active) continue;
+                if (pos.x >= plat.MinX - 24.5f && pos.x <= plat.MaxX + 24.5f && plat.TopY <= pos.y + 15f)
                     return false;
             }
             return true;

@@ -117,6 +117,7 @@ namespace CupheadBot
                     Bounds = new Bounds(c, sz),
                     Velocity = Vector2.zero,
                     Acceleration = Vector2.zero,
+                    ActiveFromDelay = 0.35f,
                     IsHazard = true,
                     IsSynthetic = true
                 };
@@ -143,6 +144,7 @@ namespace CupheadBot
                     Bounds = new Bounds(c, sz),
                     Velocity = Vector2.zero,
                     Acceleration = Vector2.zero,
+                    ActiveFromDelay = 0.35f,
                     IsHazard = true,
                     IsSynthetic = true
                 };

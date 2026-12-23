@@ -148,6 +148,7 @@ namespace CupheadBot
                     Acceleration = Vector2.zero,
                     IsCircle = true,
                     CircleRadius = radius,
+                    ActiveFromDelay = 0.20f,
                     IsHazard = true,
                     IsSynthetic = true
                 };
@@ -179,6 +180,7 @@ namespace CupheadBot
                     Acceleration = Vector2.zero,
                     IsCircle = true,
                     CircleRadius = radius,
+                    ActiveFromDelay = exploding ? 0f : Mathf.Max(0f, timer - 0.8f),
                     IsHazard = true,
                     IsSynthetic = true
                 };
@@ -262,6 +264,7 @@ namespace CupheadBot
                         OrbitRadius = radius,
                         OrbitAngleRad = Mathf.Atan2(rel.y, rel.x),
                         OrbitOmegaRad = omegaRad,
+                        ActiveFromDelay = 0.55f,
                         IsHazard = true,
                         IsSynthetic = true
                     };
@@ -292,6 +295,7 @@ namespace CupheadBot
                 Bounds = synBounds,
                 Velocity = Vector2.zero,
                 Acceleration = Vector2.zero,
+                ActiveFromDelay = 0.20f,
                 IsHazard = true,
                 IsSynthetic = true
             };

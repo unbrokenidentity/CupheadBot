@@ -93,8 +93,13 @@ namespace CupheadBot
                     DrawWorldBox(cam, e.Bounds, new Color(0.15f, 0.9f, 1f, 0.85f), 2f);
                 if (e.IsHazard)
                 {
-                    Color hazCol = e.IsSynthetic ? new Color(1f, 0.65f, 0.1f, 0.9f) : new Color(1f, 0.22f, 0.22f, 0.9f);
-                    DrawEntityShape(cam, in e, hazCol, 2f);
+                    if (e.IsSynthetic && e.ActiveFromDelay > 0f)
+                        DrawDashedEntityShape(cam, in e, new Color(1f, 0.9f, 0.2f, 0.45f), 1.5f);
+                    else
+                    {
+                        Color hazCol = e.IsSynthetic ? new Color(1f, 0.65f, 0.1f, 0.9f) : new Color(1f, 0.22f, 0.22f, 0.9f);
+                        DrawEntityShape(cam, in e, hazCol, 2f);
+                    }
                 }
                 if (e.IsParryable)
                 {
@@ -194,10 +199,10 @@ namespace CupheadBot
             CandidateInfo[] cands = isPlane ? PlaneBrain.LastCandidates : GroundBrain.LastCandidates;
             int candCount = isPlane ? PlaneBrain.LastCandidateCount : GroundBrain.LastCandidateCount;
 
-            int lines = 4;
+            int lines = 5;
             if (BotInput.Enabled)
             {
-                lines += 1;
+                lines += 2;
                 if (candCount > 0) lines += 1 + candCount;
             }
 
@@ -235,9 +240,23 @@ namespace CupheadBot
                 ColMuted);
             cy += lineH;
 
+            DrawLine(x + 8f, cy, width - 16f,
+                string.Format("CPU: scan={0:0.0}ms plan={1:0.0}ms (tot={2:0.0}ms)",
+                    Plugin.LastScanMs, Plugin.LastPlanMs, Plugin.LastTotalMs),
+                ColMuted);
+            cy += lineH;
+
             if (BotInput.Enabled)
             {
                 DrawLine(x + 8f, cy, width - 16f, BuildInputText(isPlane), ColMuted);
+                cy += lineH;
+
+                string simErrLine = FlightRecorder.LastSimErrValid
+                    ? string.Format("SimErr10: P={0:0.0}px H={1:0.0}px ({2})",
+                        FlightRecorder.LastSimErrPlayer, FlightRecorder.LastSimErrWorstHazard,
+                        string.IsNullOrEmpty(FlightRecorder.LastSimErrHazardName) ? "none" : FlightRecorder.LastSimErrHazardName)
+                    : "SimErr10: --";
+                DrawLine(x + 8f, cy, width - 16f, simErrLine, ColMuted);
                 cy += lineH;
 
                 if (candCount > 0)
@@ -323,6 +342,84 @@ namespace CupheadBot
             }
 
             DrawWorldBox(cam, e.Bounds, color, thickness);
+        }
+
+        private static void DrawDashedEntityShape(Camera cam, in TrackedEntity e, Color color, float thickness)
+        {
+            if (e.IsCircle && e.CircleRadius > 0.5f)
+            {
+                DrawDashedWorldCircle(cam, e.Bounds.center, e.CircleRadius, color, thickness);
+                return;
+            }
+
+            if (e.IsObb)
+            {
+                DrawDashedWorldOBB(cam, e.ObbCenter, e.ObbHalfSize, e.ObbAngleRad, color, thickness);
+                return;
+            }
+
+            Vector3 min = e.Bounds.min;
+            Vector3 max = e.Bounds.max;
+            Vector2 bl = new Vector2(min.x, min.y);
+            Vector2 br = new Vector2(max.x, min.y);
+            Vector2 tr = new Vector2(max.x, max.y);
+            Vector2 tl = new Vector2(min.x, max.y);
+            DrawDashedWorldLine(cam, bl, br, color, thickness);
+            DrawDashedWorldLine(cam, br, tr, color, thickness);
+            DrawDashedWorldLine(cam, tr, tl, color, thickness);
+            DrawDashedWorldLine(cam, tl, bl, color, thickness);
+        }
+
+        private static void DrawDashedWorldOBB(Camera cam, Vector2 center, Vector2 half, float angleRad, Color color, float thickness)
+        {
+            float cos = Mathf.Cos(angleRad);
+            float sin = Mathf.Sin(angleRad);
+            Vector2 ax = new Vector2(cos * half.x, sin * half.x);
+            Vector2 ay = new Vector2(-sin * half.y, cos * half.y);
+
+            Vector2 c0 = center - ax - ay;
+            Vector2 c1 = center + ax - ay;
+            Vector2 c2 = center + ax + ay;
+            Vector2 c3 = center - ax + ay;
+
+            DrawDashedWorldLine(cam, c0, c1, color, thickness);
+            DrawDashedWorldLine(cam, c1, c2, color, thickness);
+            DrawDashedWorldLine(cam, c2, c3, color, thickness);
+            DrawDashedWorldLine(cam, c3, c0, color, thickness);
+        }
+
+        private static void DrawDashedWorldCircle(Camera cam, Vector2 center, float radius, Color color, float thickness)
+        {
+            const int Segments = 12;
+            const float Step = 6.2831855f / Segments;
+            Vector2 prev = center + new Vector2(radius, 0f);
+            for (int i = 1; i <= Segments; i++)
+            {
+                float a = i * Step;
+                Vector2 cur = center + new Vector2(Mathf.Cos(a) * radius, Mathf.Sin(a) * radius);
+                DrawDashedWorldLine(cam, prev, cur, color, thickness);
+                prev = cur;
+            }
+        }
+
+        private static void DrawDashedWorldLine(Camera cam, Vector2 worldA, Vector2 worldB, Color color, float thickness)
+        {
+            Vector2 delta = worldB - worldA;
+            float total = delta.magnitude;
+            if (total < 0.5f) return;
+
+            const float DashLen = 9f;
+            const float GapLen = 6f;
+            float step = DashLen + GapLen;
+            int count = Mathf.Max(1, Mathf.CeilToInt(total / step));
+            Vector2 dir = delta / total;
+            for (int i = 0; i < count; i++)
+            {
+                float d0 = i * step;
+                float d1 = Mathf.Min(total, d0 + DashLen);
+                if (d0 >= total) break;
+                DrawWorldLine(cam, worldA + dir * d0, worldA + dir * d1, color, thickness);
+            }
         }
 
         private static void DrawWorldOBB(Camera cam, Vector2 center, Vector2 half, float angleRad, Color color, float thickness)

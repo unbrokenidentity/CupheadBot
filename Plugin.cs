@@ -1,4 +1,6 @@
-﻿using BepInEx;
+﻿using System.Diagnostics;
+using System.Reflection;
+using BepInEx;
 using HarmonyLib;
 using UnityEngine;
 
@@ -10,6 +12,15 @@ namespace CupheadBot
         private static Plugin _instance;
         private readonly WorldState _state = new WorldState();
         private float _lastStepFixedTime = -1f;
+
+        public static float LastScanMs = 0f;
+        public static float LastPlanMs = 0f;
+        public static float LastTotalMs = 0f;
+
+        private static float ElapsedMs(long startTicks, long endTicks)
+        {
+            return (float)((endTicks - startTicks) * 1000.0 / Stopwatch.Frequency);
+        }
 
         private void Awake()
         {
@@ -39,35 +50,57 @@ namespace CupheadBot
 
         private void FixedUpdate()
         {
-            StepBotOnce();
+            StepBotOnce("Plugin");
         }
 
-        internal static void StepBotOnce()
+        internal static void StepBotOnce(string source)
         {
             if (_instance == null) return;
             if (Mathf.Abs(Time.fixedTime - _instance._lastStepFixedTime) < 0.0001f) return;
             _instance._lastStepFixedTime = Time.fixedTime;
 
+            long startTs = Stopwatch.GetTimestamp();
             WorldScanner.Scan(_instance._state);
+            long scanEndTs = Stopwatch.GetTimestamp();
+            float scanMs = ElapsedMs(startTs, scanEndTs);
 
             if (!BotInput.IsControlling())
             {
+                BotInput.ClearAll();
                 BotInput.StepFixedUpdate();
-                FlightRecorder.Record(_instance._state, false, false, false, false);
+                FlightRecorder.Record(_instance._state, 0f, 0f, false, false, false, false, false, false, source);
+                LastScanMs = scanMs;
+                LastPlanMs = 0f;
+                LastTotalMs = ElapsedMs(startTs, Stopwatch.GetTimestamp());
                 return;
             }
 
+            long planStartTs = Stopwatch.GetTimestamp();
             if (_instance._state.Mode == PlayerMode.Plane)
             {
                 PlaneBrain.Decide(_instance._state);
+                long planEndTs = Stopwatch.GetTimestamp();
                 BotInput.StepFixedUpdate();
-                FlightRecorder.Record(_instance._state, PlaneBrain.LastParryOut, PlaneBrain.LastShrinkOut, false, PlaneBrain.LastSuperOut);
+                FlightRecorder.Record(_instance._state,
+                    PlaneBrain.LastRawAxisX, PlaneBrain.LastRawAxisY,
+                    PlaneBrain.LastShootOut, PlaneBrain.LastParryOut, PlaneBrain.LastShrinkOut,
+                    false, PlaneBrain.LastSuperOut, PlaneBrain.LastSwitchOut, source);
+                LastScanMs = scanMs;
+                LastPlanMs = ElapsedMs(planStartTs, planEndTs);
+                LastTotalMs = ElapsedMs(startTs, Stopwatch.GetTimestamp());
             }
             else
             {
                 GroundBrain.Decide(_instance._state);
+                long planEndTs = Stopwatch.GetTimestamp();
                 BotInput.StepFixedUpdate();
-                FlightRecorder.Record(_instance._state, GroundBrain.LastJumpOut, GroundBrain.LastDashOut, GroundBrain.LastLockOut, GroundBrain.LastSuperOut);
+                FlightRecorder.Record(_instance._state,
+                    GroundBrain.LastRawAxisX, GroundBrain.LastRawAxisY,
+                    GroundBrain.LastShootOut, GroundBrain.LastJumpOut, GroundBrain.LastDashOut,
+                    GroundBrain.LastLockOut, GroundBrain.LastSuperOut, GroundBrain.LastSwitchOut, source);
+                LastScanMs = scanMs;
+                LastPlanMs = ElapsedMs(planStartTs, planEndTs);
+                LastTotalMs = ElapsedMs(startTs, Stopwatch.GetTimestamp());
             }
         }
 
@@ -83,7 +116,18 @@ namespace CupheadBot
             {
                 var p1 = PlayerManager.GetPlayer(PlayerId.PlayerOne);
                 if (p1 != null && __instance.gameObject == p1.gameObject)
-                    StepBotOnce();
+                    StepBotOnce("LevelMotor");
+            }
+        }
+
+        [HarmonyPatch(typeof(LevelPlayerColliderManager), "FixedUpdate")]
+        private static class Patch_LevelColliderFixedUpdate
+        {
+            private static void Prefix(LevelPlayerColliderManager __instance)
+            {
+                var p1 = PlayerManager.GetPlayer(PlayerId.PlayerOne);
+                if (p1 != null && __instance.gameObject == p1.gameObject)
+                    StepBotOnce("LevelCollider");
             }
         }
 
@@ -94,7 +138,7 @@ namespace CupheadBot
             {
                 var p1 = PlayerManager.GetPlayer(PlayerId.PlayerOne);
                 if (p1 != null && __instance.gameObject == p1.gameObject)
-                    StepBotOnce();
+                    StepBotOnce("LevelWeapon");
             }
         }
 
@@ -105,7 +149,7 @@ namespace CupheadBot
             {
                 var p1 = PlayerManager.GetPlayer(PlayerId.PlayerOne);
                 if (p1 != null && __instance.gameObject == p1.gameObject)
-                    StepBotOnce();
+                    StepBotOnce("PlaneMotor");
             }
         }
 
@@ -116,7 +160,53 @@ namespace CupheadBot
             {
                 var p1 = PlayerManager.GetPlayer(PlayerId.PlayerOne);
                 if (p1 != null && __instance.gameObject == p1.gameObject)
-                    StepBotOnce();
+                    StepBotOnce("PlaneWeapon");
+            }
+        }
+
+        [HarmonyPatch(typeof(PlanePlayerParryController), "FixedUpdate")]
+        private static class Patch_PlaneParryFixedUpdate
+        {
+            private static void Prefix(PlanePlayerParryController __instance)
+            {
+                var p1 = PlayerManager.GetPlayer(PlayerId.PlayerOne);
+                if (p1 != null && __instance.gameObject == p1.gameObject)
+                    StepBotOnce("PlaneParry");
+            }
+        }
+
+        [HarmonyPatch(typeof(PlayerStatsManager), "FixedUpdate")]
+        private static class Patch_PlayerStatsFixedUpdate
+        {
+            private static void Prefix(PlayerStatsManager __instance)
+            {
+                var p1 = PlayerManager.GetPlayer(PlayerId.PlayerOne);
+                if (p1 != null && __instance.gameObject == p1.gameObject)
+                    StepBotOnce("PlayerStats");
+            }
+        }
+
+        [HarmonyPatch]
+        private static class Patch_PlaneAnimFixedUpdate
+        {
+            private static MethodBase _target;
+
+            private static bool Prepare()
+            {
+                _target = typeof(PlanePlayerAnimationController).GetMethod("FixedUpdate", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                return _target != null;
+            }
+
+            private static MethodBase TargetMethod()
+            {
+                return _target;
+            }
+
+            private static void Prefix(PlanePlayerAnimationController __instance)
+            {
+                var p1 = PlayerManager.GetPlayer(PlayerId.PlayerOne);
+                if (p1 != null && __instance.gameObject == p1.gameObject)
+                    StepBotOnce("PlaneAnim");
             }
         }
     }

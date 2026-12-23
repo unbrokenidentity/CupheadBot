@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
 
@@ -7,6 +8,8 @@ namespace CupheadBot
     public static class BossHints
     {
         public static TacticalHints Current;
+        private static readonly List<string> _reflectionWarnings = new List<string>(16);
+        public static List<string> GetReflectionWarnings() => _reflectionWarnings;
 
         private static readonly ChessPawnHints _chessPawnHints = new ChessPawnHints();
 
@@ -70,6 +73,82 @@ namespace CupheadBot
         private static BossHintModule _activeModule;
         private static int _refreshCooldown;
 
+        // Cached generic level-properties reflection for boss phase state extraction
+        private static FieldInfo _levelPropsField;
+        private static PropertyInfo _propsCurrentStateProp;
+        private static FieldInfo _stateNameField;
+        private static readonly Dictionary<int, string> _bossStateNameCache = new Dictionary<int, string>(16);
+
+        public static string ActiveModuleName => _activeModule != null ? _activeModule.GetType().Name : "None";
+        public static string GetActiveModuleName() => ActiveModuleName;
+
+        public static string GetActiveDebugState()
+        {
+            if (Level.Current == null || _activeModule == null)
+                return string.Empty;
+            return _activeModule.GetDebugState() ?? string.Empty;
+        }
+
+        public static string GetDebugState(WorldState state)
+        {
+            if (Level.Current == null) return string.Empty;
+            string modState = _activeModule != null ? _activeModule.GetDebugState(state) : string.Empty;
+            if (!string.IsNullOrEmpty(modState)) return modState;
+            return TryGetGenericBossState();
+        }
+
+        private static void CacheGenericBossReflection(Level level)
+        {
+            _bossStateNameCache.Clear();
+            _levelPropsField = null;
+            _propsCurrentStateProp = null;
+            _stateNameField = null;
+            if (level == null) return;
+
+            Type t = level.GetType();
+            while (t != null && t != typeof(Level) && t != typeof(object))
+            {
+                FieldInfo f = t.GetField("properties", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.DeclaredOnly);
+                if (f != null)
+                {
+                    _levelPropsField = f;
+                    _propsCurrentStateProp = f.FieldType.GetProperty("CurrentState", BindingFlags.Instance | BindingFlags.Public | BindingFlags.FlattenHierarchy);
+                    if (_propsCurrentStateProp != null)
+                        _stateNameField = _propsCurrentStateProp.PropertyType.GetField("stateName", BindingFlags.Instance | BindingFlags.Public | BindingFlags.FlattenHierarchy);
+                    break;
+                }
+                t = t.BaseType;
+            }
+        }
+
+        private static string TryGetGenericBossState()
+        {
+            Level level = Level.Current;
+            if (level == null || _levelPropsField == null || _propsCurrentStateProp == null || _stateNameField == null)
+                return string.Empty;
+            try
+            {
+                object props = _levelPropsField.GetValue(level);
+                if (props == null) return string.Empty;
+                object curState = _propsCurrentStateProp.GetValue(props, null);
+                if (curState == null) return string.Empty;
+                object nameObj = _stateNameField.GetValue(curState);
+                if (nameObj == null) return string.Empty;
+
+                int key = Convert.ToInt32(nameObj);
+                if (!_bossStateNameCache.TryGetValue(key, out string cached))
+                {
+                    cached = nameObj.ToString();
+                    _bossStateNameCache[key] = cached;
+                }
+                return cached;
+            }
+            catch
+            {
+                return string.Empty;
+            }
+        }
+
         public static void Update(WorldState state)
         {
             Current = default(TacticalHints);
@@ -87,6 +166,8 @@ namespace CupheadBot
             {
                 _cachedLevel = level;
                 _refreshCooldown = 0;
+                _reflectionWarnings.Clear();
+                CacheGenericBossReflection(level);
                 ClearAllRefs();
                 _modules.TryGetValue(level.CurrentLevel, out _activeModule);
                 if (_activeModule != null)
@@ -145,9 +226,12 @@ namespace CupheadBot
             var fields = type.GetFields(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
             for (int i = 0; i < fields.Length; i++)
             {
-                if (fields[i].FieldType == typeof(FieldInfo) && fields[i].GetValue(null) == null)
+                if ((fields[i].FieldType == typeof(FieldInfo) || fields[i].FieldType == typeof(PropertyInfo)) &&
+                    fields[i].GetValue(null) == null)
                 {
-                    UnityEngine.Debug.LogWarning("[CupheadBot] Null FieldInfo '" + fields[i].Name + "' in " + type.Name);
+                    string warn = type.Name + "." + fields[i].Name;
+                    _reflectionWarnings.Add(warn);
+                    UnityEngine.Debug.LogWarning("[CupheadBot] Null " + fields[i].FieldType.Name + " '" + fields[i].Name + "' in " + type.Name);
                 }
             }
         }

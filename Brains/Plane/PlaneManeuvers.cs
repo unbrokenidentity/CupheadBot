@@ -37,7 +37,15 @@ namespace CupheadBot
         public float MinParrySwitchDist;
 
         public int FirstHitTick;
+        public int FirstHitHazardId;
+        public string FirstHitHazardName;
+        public Vector2 FirstHitSimPos;
+        public Vector2 FirstHitHazPos;
         public int HitCount;
+        public int FirstHardHitTick;
+        public int HardHitCount;
+        public int FirstSoftHitTick;
+        public int SoftHitCount;
         public float MinHazardDist;
         public float MinPostUnshrinkDist;
     }
@@ -52,19 +60,44 @@ namespace CupheadBot
         public bool EndShrunk;
         public bool EndInCooldown;
         public int FirstHitTick;
+        public int FirstHitHazardId;
+        public string FirstHitHazardName;
+        public Vector2 FirstHitSimPos;
+        public Vector2 FirstHitHazPos;
         public int HitCount;
+        public int FirstHardHitTick;
+        public int HardHitCount;
+        public int FirstSoftHitTick;
+        public int SoftHitCount;
         public float MinHazardDist;
         public float MinPostUnshrinkDist;
         public float MinParrySwitchDist;
         public Vector2 EndPos;
+
+        public int EscapeWays;
+        public float BestTerminalScore;
+        public int BestEscapePolicy;
+        public bool TerminalChecked;
+
+        public bool AnyHardHit
+        {
+            get { return HardHitCount > 0 || FirstHitTick < 18; }
+        }
+
+        public bool AnySoftHit
+        {
+            get { return SoftHitCount > 0; }
+        }
     }
 
     internal static class PlaneManeuvers
     {
-        public const int Horizon = 40;
-        public const int NumSteps = 4;
-        public static readonly int[] StepStarts = { 0, 5, 13, 25 };
-        public static readonly int[] StepLengths = { 5, 8, 12, 15 };
+        public const int BeamHorizon = 40;
+        public const int TerminalRolloutTicks = 16;
+        public const int TotalHorizon = BeamHorizon + TerminalRolloutTicks;
+        public const int NumSteps = 5;
+        public static readonly int[] StepStarts = { 0, 2, 6, 13, 24 };
+        public static readonly int[] StepLengths = { 2, 4, 7, 11, 16 };
 
         public static readonly PlaneManeuver[] All =
         {
@@ -90,12 +123,19 @@ namespace CupheadBot
 
         public static bool IsStepFeasible(int manIdx, in PlaneSimState s, int stepLen, float dt)
         {
+            return IsStepFeasible(manIdx, in s, stepLen, dt, out _);
+        }
+
+        public static bool IsStepFeasible(int manIdx, in PlaneSimState s, int stepLen, float dt, out string pruneReason)
+        {
+            pruneReason = null;
             if (!All[manIdx].Shrink) return true;
 
             // Prune redundant shrink branches when cooldown lasts through the entire step
             if (s.ShrinkState == PlanePlayerAnimationController.ShrinkStates.Cooldown &&
                 s.ShrinkCooldown > (stepLen + 1) * dt)
             {
+                pruneReason = "ShrinkCooldown";
                 return false;
             }
 

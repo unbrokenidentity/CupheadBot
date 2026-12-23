@@ -14,6 +14,11 @@ namespace CupheadBot
             public float IdealGroundX;
             public bool OnDyingOrLastPlat;
             public float EndT;
+            public bool HasNearestTarget;
+            public Vector2 NearestTargetPos;
+            public float IdealCenterX;
+            public bool IsSpreadWeapon;
+            public bool IsHomingWeapon;
         }
 
         private static bool[] _platDying = new bool[32];
@@ -46,7 +51,8 @@ namespace CupheadBot
             bool onDyingOrLastPlat = (startPlatIdx >= 0 && IsPlatformDyingCached(startPlatIdx)) ||
                                      (state.FloorIsDangerous && _cachedPlatCount <= 1);
             bool hasAerial = BossHints.Current.PreferLowPlatforms ||
-                             HasAerialHazards(state, (_cachedPlatCount > 0) ? lowestPlatY : state.ArenaGround);
+                             (!BossHints.Current.PreferHighPlatforms && !state.FloorIsDangerous &&
+                              HasAerialHazards(state, (_cachedPlatCount > 0) ? lowestPlatY : state.ArenaGround));
 
             float idealInterX = BossHints.Current.HasPreferredX
                 ? BossHints.Current.PreferredX
@@ -56,20 +62,22 @@ namespace CupheadBot
                 ? BossHints.Current.PreferredX
                 : Mathf.Clamp(arenaCenterX - 280f, state.ArenaLeft + 150f, state.ArenaRight - 150f);
 
-            if (!BossHints.Current.HasPreferredX && state.Targets.Count > 0)
-            {
-                float targetX = FindNearestTarget(state).Bounds.center.x;
-                if (targetX > arenaCenterX + 120f)
-                    idealGroundX = Mathf.Clamp(targetX - 380f, state.ArenaLeft + 150f, state.ArenaRight - 150f);
-                else if (targetX < arenaCenterX - 120f)
-                    idealGroundX = Mathf.Clamp(targetX + 380f, state.ArenaLeft + 150f, state.ArenaRight - 150f);
-            }
-            else if (BossHints.Current.ChessParryFromAboveOnly)
+            bool hasNearestTarget = state.Targets.Count > 0;
+            Vector2 nearestTargetPos = hasNearestTarget ? (Vector2)FindNearestTarget(state).Bounds.center : Vector2.zero;
+
+            Weapon weapon = state.CurrentWeapon;
+            bool isSpreadWeapon = weapon == Weapon.level_weapon_spreadshot || weapon == Weapon.level_weapon_wide_shot;
+            bool isHomingWeapon = weapon == Weapon.level_weapon_homing || weapon == Weapon.level_weapon_crackshot;
+            float arenaCenter = (state.ArenaLeft + state.ArenaRight) * 0.5f;
+            float idealCenterX = BossHints.Current.HasPreferredX
+                ? BossHints.Current.PreferredX
+                : Mathf.Clamp(arenaCenter - 180f, state.ArenaLeft + 150f, state.ArenaRight - 150f);
+
+            if (BossHints.Current.ChessParryFromAboveOnly)
             {
                 idealGroundX = arenaCenterX;
                 idealInterX = arenaCenterX;
-                if (state.Targets.Count == 0 && state.Parryables.Count > 0 &&
-                    TryFindNearestReachableParryable(state, out Vector2 chessParryPos))
+                if (state.Parryables.Count > 0 && TryFindNearestReachableParryable(state, out Vector2 chessParryPos))
                 {
                     if (chessParryPos.y < state.ArenaGround + 165f)
                     {
@@ -89,6 +97,14 @@ namespace CupheadBot
                 idealGroundX = arenaCenterX;
                 idealInterX = arenaCenterX;
             }
+            else if (!BossHints.Current.HasPreferredX && hasNearestTarget)
+            {
+                float targetX = nearestTargetPos.x;
+                if (targetX > arenaCenterX + 120f)
+                    idealGroundX = Mathf.Clamp(targetX - 380f, state.ArenaLeft + 150f, state.ArenaRight - 150f);
+                else if (targetX < arenaCenterX - 120f)
+                    idealGroundX = Mathf.Clamp(targetX + 380f, state.ArenaLeft + 150f, state.ArenaRight - 150f);
+            }
 
             return new ScoringContext
             {
@@ -98,7 +114,12 @@ namespace CupheadBot
                 IdealInterX = idealInterX,
                 IdealGroundX = idealGroundX,
                 OnDyingOrLastPlat = onDyingOrLastPlat,
-                EndT = GroundManeuvers.Horizon * dt
+                EndT = GroundManeuvers.BeamHorizon * dt,
+                HasNearestTarget = hasNearestTarget,
+                NearestTargetPos = nearestTargetPos,
+                IdealCenterX = idealCenterX,
+                IsSpreadWeapon = isSpreadWeapon,
+                IsHomingWeapon = isHomingWeapon
             };
         }
 

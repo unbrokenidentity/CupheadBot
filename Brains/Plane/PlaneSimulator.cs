@@ -11,7 +11,13 @@ namespace CupheadBot
         public const float EasingRate = 15f;
         public const float ShrinkCooldownDuration = 0.23300001f;
         public const float ParryCooldownDuration = 0.3f;
-        public const float SafetyPad = 7f;
+        public const float SafetyPad = 3.5f;
+
+        public const int TerminalPolicyCount = 4;
+        public const int PolicyHold = 0;
+        public const int PolicyUpLeft = 1;
+        public const int PolicyUpRight = 2;
+        public const int PolicyDownLeft = 3;
 
         public static void PrepareFrame(WorldState state, float dt)
         {
@@ -37,7 +43,15 @@ namespace CupheadBot
                 TouchedParrySwitch = false,
                 MinParrySwitchDist = 9999f,
                 FirstHitTick = 999,
+                FirstHitHazardId = 0,
+                FirstHitHazardName = null,
+                FirstHitSimPos = Vector2.zero,
+                FirstHitHazPos = Vector2.zero,
                 HitCount = 0,
+                FirstHardHitTick = 999,
+                HardHitCount = 0,
+                FirstSoftHitTick = 999,
+                SoftHitCount = 0,
                 MinHazardDist = 9999f,
                 MinPostUnshrinkDist = 9999f
             };
@@ -50,7 +64,8 @@ namespace CupheadBot
             int startTick,
             int numTicks,
             float dt,
-            Vector2[] pathOut)
+            Vector2[] pathOut,
+            bool[] shrunkOut = null)
         {
             PlaneManeuver man = PlaneManeuvers.All[manIdx];
             float minX = state.ArenaLeft + 70f;
@@ -120,12 +135,13 @@ namespace CupheadBot
                     if (man.AxisX != 0f && man.AxisY != 0f)
                         speed *= DiagonalScale;
 
-                    s.TargetPos.x = Mathf.Clamp(s.TargetPos.x + man.AxisX * speed * dt, minX, maxX);
-                    s.TargetPos.y = Mathf.Clamp(s.TargetPos.y + man.AxisY * speed * dt, minY, maxY);
+                    s.TargetPos.x = Mathf.Clamp(s.TargetPos.x + (man.AxisX * speed + state.PlaneExternalForce.x) * dt, minX, maxX);
+                    s.TargetPos.y = Mathf.Clamp(s.TargetPos.y + (man.AxisY * speed + state.PlaneExternalForce.y) * dt, minY, maxY);
                     s.Pos = Vector2.Lerp(s.Pos, s.TargetPos, EasingRate * dt);
                 }
 
                 if (pathOut != null) pathOut[t] = s.Pos;
+                if (shrunkOut != null) shrunkOut[t] = s.ShrinkState == PlanePlayerAnimationController.ShrinkStates.Shrunk;
 
                 float pCenterX = s.Pos.x - 10f;
                 float pCenterY = s.Pos.y + 20f;
@@ -146,6 +162,146 @@ namespace CupheadBot
                     bool postHitGrace = state.IsPostHitInvuln && t < 2;
                     float pHalf = (isShrunkNow ? 22.5f : 37.5f) + SafetyPad;
                     EvaluateHazards(ref s, pCenterX, pCenterY, pHalf, t, postHitGrace);
+                }
+
+                if (s.PostUnshrinkTicks > 0)
+                    s.PostUnshrinkTicks--;
+            }
+        }
+
+        // Multi-policy terminal survival rollout past BeamHorizon:
+        // 0 = hold, 1 = up-left, 2 = up-right, 3 = down-left.
+        public static void EvaluateTerminalPolicies(
+            WorldState state,
+            in PlaneSimState beamEndState,
+            float dt,
+            out int escapeWays,
+            out float bestTerminalScore,
+            out int bestPolicy)
+        {
+            escapeWays = 0;
+            bestTerminalScore = float.NegativeInfinity;
+            bestPolicy = PolicyHold;
+
+            for (int pol = 0; pol < TerminalPolicyCount; pol++)
+            {
+                PlaneSimState s = beamEndState;
+                s.FirstHitTick = 999;
+                s.FirstHitHazardId = 0;
+                s.FirstHitHazardName = null;
+                s.FirstHitSimPos = Vector2.zero;
+                s.FirstHitHazPos = Vector2.zero;
+                s.HitCount = 0;
+                s.FirstHardHitTick = 999;
+                s.HardHitCount = 0;
+                s.FirstSoftHitTick = 999;
+                s.SoftHitCount = 0;
+                s.MinHazardDist = 9999f;
+                s.MinPostUnshrinkDist = 9999f;
+
+                SimulateTerminal(state, ref s, pol, PlaneManeuvers.BeamHorizon, PlaneManeuvers.TerminalRolloutTicks, dt, null);
+
+                bool alive = s.FirstHitTick >= 999;
+                if (alive) escapeWays++;
+
+                float score;
+                if (s.FirstHitTick < 999)
+                {
+                    score = -50000f + (s.FirstHitTick - PlaneManeuvers.BeamHorizon) * 1000f - s.HitCount * 150f;
+                }
+                else
+                {
+                    score = 1500f;
+                    score += Mathf.Clamp(s.MinHazardDist, 0f, 70f) * 5f;
+                    if (s.MinHazardDist < 22f)
+                        score -= (22f - s.MinHazardDist) * 60f;
+                }
+
+                if (score > bestTerminalScore)
+                {
+                    bestTerminalScore = score;
+                    bestPolicy = pol;
+                }
+            }
+
+            if (bestTerminalScore == float.NegativeInfinity)
+                bestTerminalScore = -50000f;
+        }
+
+        public static void SimulateTerminal(
+            WorldState state,
+            ref PlaneSimState s,
+            int policy,
+            int startTick,
+            int numTicks,
+            float dt,
+            Vector2[] pathOut,
+            bool[] shrunkOut = null)
+        {
+            float minX = state.ArenaLeft + 70f;
+            float maxX = state.ArenaRight - 30f;
+            float minY = state.ArenaGround + 35f;
+            float maxY = state.ArenaCeiling - 65f;
+
+            float axisX = 0f;
+            float axisY = 0f;
+            switch (policy)
+            {
+                case PolicyUpLeft: axisX = -1f; axisY = 1f; break;
+                case PolicyUpRight: axisX = 1f; axisY = 1f; break;
+                case PolicyDownLeft: axisX = -1f; axisY = -1f; break;
+            }
+
+            for (int localT = 0; localT < numTicks; localT++)
+            {
+                int t = startTick + localT;
+
+                if (s.ParryState == PlanePlayerParryController.ParryState.Cooldown)
+                {
+                    s.ParryCooldown -= dt;
+                    if (s.ParryCooldown <= 0f)
+                    {
+                        s.ParryState = PlanePlayerParryController.ParryState.Ready;
+                        s.ParryCooldown = 0f;
+                    }
+                }
+
+                if (s.ShrinkState == PlanePlayerAnimationController.ShrinkStates.Cooldown)
+                {
+                    if (s.ShrinkCooldown <= 0f)
+                        s.ShrinkState = PlanePlayerAnimationController.ShrinkStates.Ready;
+                    s.ShrinkCooldown -= dt;
+                }
+
+                if (s.ShrinkState == PlanePlayerAnimationController.ShrinkStates.Shrunk)
+                {
+                    s.ShrinkState = PlanePlayerAnimationController.ShrinkStates.Cooldown;
+                    s.ShrinkCooldown = ShrinkCooldownDuration;
+                    s.SmokeInvulnTicks = 0;
+                    s.PostUnshrinkTicks = 14;
+                }
+                s.DashHeld = false;
+
+                bool smokeInvuln = s.SmokeInvulnTicks > 0;
+                if (s.SmokeInvulnTicks > 0) s.SmokeInvulnTicks--;
+
+                float speed = NormalSpeed;
+                if (axisX != 0f && axisY != 0f)
+                    speed *= DiagonalScale;
+
+                s.TargetPos.x = Mathf.Clamp(s.TargetPos.x + (axisX * speed + state.PlaneExternalForce.x) * dt, minX, maxX);
+                s.TargetPos.y = Mathf.Clamp(s.TargetPos.y + (axisY * speed + state.PlaneExternalForce.y) * dt, minY, maxY);
+                s.Pos = Vector2.Lerp(s.Pos, s.TargetPos, EasingRate * dt);
+
+                if (pathOut != null) pathOut[t] = s.Pos;
+                if (shrunkOut != null) shrunkOut[t] = s.ShrinkState == PlanePlayerAnimationController.ShrinkStates.Shrunk;
+
+                if (!smokeInvuln)
+                {
+                    float pCenterX = s.Pos.x - 10f;
+                    float pCenterY = s.Pos.y + 20f;
+                    float pHalf = 37.5f + SafetyPad;
+                    EvaluateHazards(ref s, pCenterX, pCenterY, pHalf, t, false);
                 }
 
                 if (s.PostUnshrinkTicks > 0)
@@ -215,7 +371,8 @@ namespace CupheadBot
                     else
                     {
                         s.TouchedParry = true;
-                        s.ParriedRootId = parry.RootInstanceId;
+                        if (BossHints.Current.PreferParries)
+                            s.ParriedRootId = parry.RootInstanceId;
                         s.ParryState = PlanePlayerParryController.ParryState.Cooldown;
                         s.ParryCooldown = ParryCooldownDuration;
                         if (t < s.FirstParryTick) s.FirstParryTick = t;
@@ -234,6 +391,8 @@ namespace CupheadBot
             for (int h = 0; h < count; h++)
             {
                 BakedPlaneHazard bh = PlaneFrameCache.Hazards[baseIdx + h];
+                if (t < bh.ActiveFromTick || t >= bh.ActiveUntilTick)
+                    continue;
                 if (s.ParriedRootId != 0 && bh.RootInstanceId == s.ParriedRootId)
                     continue;
 
@@ -259,8 +418,25 @@ namespace CupheadBot
 
                 if (dist <= 0f && !postHitGrace)
                 {
-                    if (t < s.FirstHitTick) s.FirstHitTick = t;
+                    if (t < s.FirstHitTick)
+                    {
+                        s.FirstHitTick = t;
+                        s.FirstHitHazardId = bh.RootInstanceId;
+                        s.FirstHitHazardName = bh.Name;
+                        s.FirstHitSimPos = new Vector2(pCenterX, pCenterY);
+                        s.FirstHitHazPos = new Vector2(bh.CenterX, bh.CenterY);
+                    }
                     s.HitCount++;
+                    if (bh.IsHardHazard || t < 18)
+                    {
+                        if (t < s.FirstHardHitTick) s.FirstHardHitTick = t;
+                        s.HardHitCount++;
+                    }
+                    else
+                    {
+                        if (t < s.FirstSoftHitTick) s.FirstSoftHitTick = t;
+                        s.SoftHitCount++;
+                    }
                 }
             }
         }
@@ -312,11 +488,23 @@ namespace CupheadBot
                 EndShrunk = s.ShrinkState == PlanePlayerAnimationController.ShrinkStates.Shrunk,
                 EndInCooldown = s.ShrinkState == PlanePlayerAnimationController.ShrinkStates.Cooldown,
                 FirstHitTick = s.FirstHitTick,
+                FirstHitHazardId = s.FirstHitHazardId,
+                FirstHitHazardName = s.FirstHitHazardName,
+                FirstHitSimPos = s.FirstHitSimPos,
+                FirstHitHazPos = s.FirstHitHazPos,
                 HitCount = s.HitCount,
+                FirstHardHitTick = s.FirstHardHitTick,
+                HardHitCount = s.HardHitCount,
+                FirstSoftHitTick = s.FirstSoftHitTick,
+                SoftHitCount = s.SoftHitCount,
                 MinHazardDist = s.MinHazardDist,
                 MinPostUnshrinkDist = s.MinPostUnshrinkDist,
                 MinParrySwitchDist = s.MinParrySwitchDist,
-                EndPos = s.Pos
+                EndPos = s.Pos,
+                EscapeWays = 0,
+                BestTerminalScore = 0f,
+                BestEscapePolicy = PolicyHold,
+                TerminalChecked = false
             };
         }
     }

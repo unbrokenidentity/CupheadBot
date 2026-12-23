@@ -111,7 +111,7 @@ namespace CupheadBot
 
                 for (int i = 0; i < _icePillars.Length; i++)
                 {
-                    if (IsPillarTelegraphingSoon(_icePillars[i], false, out float px))
+                    if (IsPillarTelegraphingSoon(_icePillars[i], false, out float px, out _))
                         hints.AddAvoidColumn(px, 55f);
                 }
             }
@@ -150,6 +150,7 @@ namespace CupheadBot
                         Bounds = new Bounds(c, sz),
                         Velocity = Vector2.zero,
                         Acceleration = Vector2.zero,
+                        ActiveFromDelay = 0.35f,
                         IsHazard = true,
                         IsSynthetic = true
                     };
@@ -163,7 +164,7 @@ namespace CupheadBot
             for (int i = 0; i < _icePillars.Length; i++)
             {
                 var p = _icePillars[i];
-                if (!IsPillarTelegraphingSoon(p, true, out float px))
+                if (!IsPillarTelegraphingSoon(p, true, out float px, out float activeDelay))
                     continue;
 
                 Vector3 c = new Vector3(px, -151f, 0f);
@@ -176,6 +177,7 @@ namespace CupheadBot
                     Bounds = new Bounds(c, sz),
                     Velocity = Vector2.zero,
                     Acceleration = Vector2.zero,
+                    ActiveFromDelay = activeDelay,
                     IsHazard = true,
                     IsSynthetic = true
                 };
@@ -209,9 +211,10 @@ namespace CupheadBot
             }
         }
 
-        private bool IsPillarTelegraphingSoon(SnowCultLevelIcePillar p, bool advanceTimer, out float posX)
+        private bool IsPillarTelegraphingSoon(SnowCultLevelIcePillar p, bool advanceTimer, out float posX, out float activeDelay)
         {
             posX = 0f;
+            activeDelay = 0f;
             if (p == null || !p.gameObject.activeInHierarchy) return false;
 
             int id = p.gameObject.GetInstanceID();
@@ -234,9 +237,9 @@ namespace CupheadBot
             if (!_pillarStartElapsed.TryGetValue(id, out float elapsed))
                 elapsed = 0f;
 
-            if (advanceTimer)
+            if (advanceTimer && !CupheadTime.IsPaused())
             {
-                elapsed += Mathf.Max(CupheadTime.FixedDelta, 0.008f);
+                elapsed += CupheadTime.FixedDelta;
                 _pillarStartElapsed[id] = elapsed;
             }
 
@@ -244,6 +247,7 @@ namespace CupheadBot
             if (remaining > 0.70f) return false;
 
             posX = p.transform.position.x;
+            activeDelay = Mathf.Max(0f, remaining);
             return true;
         }
     }

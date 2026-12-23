@@ -9,13 +9,15 @@ namespace CupheadBot
             typeof(ClownLevelClown).GetField("notDashing", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo _coasterPropsField =
             typeof(ClownLevelCoaster).GetField("properties", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly PropertyInfo _clownPropsProp =
+            typeof(ClownLevelClown).GetProperty("properties", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.FlattenHierarchy);
+        private static readonly FieldInfo _clownPropsField =
+            typeof(ClownLevelClown).GetField("properties", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.FlattenHierarchy);
 
         private ClownLevelClown _clown;
         private ClownLevelClownSwing _clownSwing;
         private ClownLevelCoaster _coaster;
         private Collider2D _coasterCollider;
-        private float _prevClownX;
-        private bool _hasPrevClownX;
 
         public override int RefreshInterval => 10;
 
@@ -25,8 +27,6 @@ namespace CupheadBot
             _clownSwing = null;
             _coaster = null;
             _coasterCollider = null;
-            _prevClownX = 0f;
-            _hasPrevClownX = false;
         }
 
         public override void CacheComponents()
@@ -66,10 +66,23 @@ namespace CupheadBot
                 _clown.state == ClownLevelClown.State.BumperCar &&
                 _notDashingField != null && !(bool)_notDashingField.GetValue(_clown))
             {
-                // Bumper car is preparing or executing its horizontal dash to +/-390
-                hints.HasAvoidColumn = true;
-                hints.AvoidX = _clown.transform.position.x;
-                hints.AvoidHalfWidth = 140f;
+                // Bumper car flips localScale.x in Dash_End: +1 faces/dashes left, -1 faces/dashes right
+                float dashDir = (_clown.transform.localScale.x < 0f) ? 1f : -1f;
+                float cx = _clown.transform.position.x;
+
+                // Guide positioning behind the dashing car instead of blocking the airspace above it with AvoidColumn
+                hints.HasPreferredX = true;
+                hints.PreferredX = (dashDir > 0f) ? -220f : 220f;
+
+                // Pre-jump over Beppi toward the center when he winds up or charges at us
+                if ((state.PlayerPos.x - cx) * dashDir > -110f &&
+                    Mathf.Abs(state.PlayerPos.x - cx) < 700f &&
+                    state.PlayerPos.y < state.ArenaGround + 160f)
+                {
+                    float jumpX = Mathf.Clamp(state.PlayerPos.x - dashDir * 170f, state.ArenaLeft + 180f, state.ArenaRight - 180f);
+                    hints.HasJumpTarget = true;
+                    hints.JumpTargetPos = new Vector2(jumpX, state.ArenaGround + 245f);
+                }
             }
         }
 
@@ -160,31 +173,22 @@ namespace CupheadBot
         {
             bool isBumperCar = _clown != null && _clown.gameObject.activeInHierarchy &&
                                _clown.state == ClownLevelClown.State.BumperCar;
-            float rootVx = 0f;
-            bool hasRootVx = false;
             bool activeDash = false;
+            float dashDir = 0f;
+            float dashSpeed = 1350f;
+            float clownX = 0f;
 
             if (isBumperCar)
             {
-                float cx = _clown.transform.position.x;
-                float dt = Mathf.Max(Time.fixedDeltaTime, 0.008f);
-                if (_hasPrevClownX)
-                {
-                    rootVx = (cx - _prevClownX) / dt;
-                    hasRootVx = true;
-                }
-                _prevClownX = cx;
-                _hasPrevClownX = true;
+                clownX = _clown.transform.position.x;
+                dashDir = (_clown.transform.localScale.x < 0f) ? 1f : -1f;
+                dashSpeed = GetBumperDashSpeed(_clown);
 
                 bool notDashing = _notDashingField != null && (bool)_notDashingField.GetValue(_clown);
                 bool windupOrEnd = _clown.animator != null &&
                                    (_clown.animator.GetCurrentAnimatorStateInfo(0).IsName("Dash_Start") ||
                                     _clown.animator.GetCurrentAnimatorStateInfo(0).IsName("Dash_End"));
-                activeDash = !notDashing && !windupOrEnd && Mathf.Abs(rootVx) >= 600f;
-            }
-            else
-            {
-                _hasPrevClownX = false;
+                activeDash = !notDashing && !windupOrEnd;
             }
 
             for (int i = 0; i < state.Hazards.Count; i++)
@@ -192,17 +196,20 @@ namespace CupheadBot
                 var hz = state.Hazards[i];
                 if (isBumperCar && hz.Name == "Clown")
                 {
-                    if (hasRootVx)
-                        hz.Velocity = new Vector2(rootVx, 0f);
                     hz.Acceleration = Vector2.zero;
 
                     if (activeDash)
                     {
-                        // Bumper car dashes horizontally until +/-390 (250px from arena edge)
+                        // Root stops at +/-390, while front bumper collider extends forward to ~+/-590
+                        float offsetFromRoot = Mathf.Max(0f, (hz.Bounds.center.x - clownX) * dashDir);
+                        float stopExtent = Mathf.Clamp(390f + offsetFromRoot + 20f, 390f, 600f);
+
+                        hz.Velocity = new Vector2(dashDir * dashSpeed, 0f);
+                        hz.IsExactProjectile = true;
                         hz.MaxVelPredictT = -1f;
                         hz.ClampToArenaX = true;
                         hz.ClampPadFromExtents = false;
-                        hz.ClampPadX = -240f;
+                        hz.ClampPadX = stopExtent - 640f;
                     }
                     else
                     {
@@ -218,6 +225,23 @@ namespace CupheadBot
                     state.Hazards[i] = hz;
                 }
             }
+        }
+
+        private static float GetBumperDashSpeed(ClownLevelClown clown)
+        {
+            object propsObj = null;
+            if (_clownPropsProp != null)
+                propsObj = _clownPropsProp.GetValue(clown, null);
+            else if (_clownPropsField != null)
+                propsObj = _clownPropsField.GetValue(clown);
+
+            var props = propsObj as LevelProperties.Clown;
+            if (props != null && props.CurrentState != null && props.CurrentState.bumperCar != null &&
+                props.CurrentState.bumperCar.dashSpeed > 100f)
+            {
+                return props.CurrentState.bumperCar.dashSpeed;
+            }
+            return 1350f;
         }
 
         private bool IsSwingActive()
