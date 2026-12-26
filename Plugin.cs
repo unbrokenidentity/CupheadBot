@@ -104,9 +104,6 @@ namespace CupheadBot
                         GroundBrain.LastLockOut, GroundBrain.LastSuperOut, GroundBrain.LastSwitchOut, source + "Sub");
                 }
                 GauntletRunner.OnFixedUpdate(_instance._state);
-                LastScanMs = ElapsedMs(startTs, reuseScanEndTs);
-                LastPlanMs = ElapsedMs(reusePlanStartTs, Stopwatch.GetTimestamp());
-                LastTotalMs = ElapsedMs(startTs, Stopwatch.GetTimestamp());
                 return;
             }
 

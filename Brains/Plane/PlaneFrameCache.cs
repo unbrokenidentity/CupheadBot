@@ -356,9 +356,9 @@ namespace CupheadBot
                 regionMaxY = state.PlayerPos.y + 650f;
             }
 
-            const float FarMargin = 950f;
-            if (maxX < state.ArenaLeft - FarMargin || minX > state.ArenaRight + FarMargin ||
-                maxY < regionMinY - FarMargin || minY > regionMaxY + FarMargin)
+            float farMargin = isPlane ? 90f : 950f;
+            if (maxX < state.ArenaLeft - farMargin || minX > state.ArenaRight + farMargin ||
+                maxY < regionMinY - farMargin || minY > regionMaxY + farMargin)
             {
                 return false;
             }

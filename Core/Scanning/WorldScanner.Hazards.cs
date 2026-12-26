@@ -92,12 +92,34 @@ namespace CupheadBot
                     return true;
 
                 var cc = mb as CollisionChild;
-                if (cc != null && _collisionParentField != null)
+                if (cc != null)
                 {
-                    var parentObj = _collisionParentField.GetValue(cc) as AbstractCollidableObject;
-                    if (parentObj != null && parentObj.enabled && CheckMonoForPlayerDealer(parentObj))
+                    if (_collisionParentField != null)
+                    {
+                        var parentObj = _collisionParentField.GetValue(cc) as AbstractCollidableObject;
+                        if (parentObj != null && parentObj.enabled && CheckMonoForPlayerDealer(parentObj))
+                            return true;
+                    }
+                    if (HasDelegatePlayerDealer(_ccOnPlayerCollisionField, cc) ||
+                        HasDelegatePlayerDealer(_ccOnAnyCollisionField, cc))
                         return true;
                 }
+            }
+            return false;
+        }
+
+        private static bool HasDelegatePlayerDealer(FieldInfo eventField, object instance)
+        {
+            if (eventField == null || instance == null) return false;
+            var del = eventField.GetValue(instance) as Delegate;
+            if (del == null) return false;
+
+            Delegate[] list = del.GetInvocationList();
+            for (int i = 0; i < list.Length; i++)
+            {
+                var mb = list[i].Target as MonoBehaviour;
+                if (mb != null && mb.enabled && CheckMonoForPlayerDealer(mb))
+                    return true;
             }
             return false;
         }

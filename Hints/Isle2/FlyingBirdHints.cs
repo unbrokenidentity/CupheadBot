@@ -29,5 +29,19 @@ namespace CupheadBot
                 hints.AvoidPlaneHalfH = 80f;
             }
         }
+
+        public override void PostProcessEntities(WorldState state)
+        {
+            for (int i = 0; i < state.Hazards.Count; i++)
+            {
+                var hz = state.Hazards[i];
+                if (hz.Name.StartsWith("FlyingBird_Feather"))
+                {
+                    hz.Acceleration = Vector2.zero;
+                    hz.IsExactProjectile = true;
+                    state.Hazards[i] = hz;
+                }
+            }
+        }
     }
 }

@@ -47,6 +47,8 @@ namespace CupheadBot
                 FirstHitHazardName = null,
                 FirstHitSimPos = Vector2.zero,
                 FirstHitHazPos = Vector2.zero,
+                FirstRealHitTick = 999,
+                FirstHitDist = 0f,
                 HitCount = 0,
                 FirstHardHitTick = 999,
                 HardHitCount = 0,
@@ -160,8 +162,18 @@ namespace CupheadBot
                 if (!smokeInvuln)
                 {
                     bool postHitGrace = state.IsPostHitInvuln && t < 2;
-                    float pHalf = (isShrunkNow ? 22.5f : 37.5f) + SafetyPad;
-                    EvaluateHazards(ref s, pCenterX, pCenterY, pHalf, t, postHitGrace);
+
+                    bool isRealCollider = (state.PlaneShrunk && state.PlayerBounds.size.y < 25f) ||
+                                          (!state.PlaneShrunk && state.PlayerBounds.size.y > 1f && state.PlayerBounds.size.y < 60f);
+                    float shrunkHalfX = isRealCollider ? 17.5f : 22.5f;
+                    float shrunkHalfY = isRealCollider ? 7.0f : 22.5f;
+                    float normHalfX = 37.5f;
+                    float normHalfY = isRealCollider ? 25.0f : 37.5f;
+
+                    float pHalfX = (isShrunkNow ? shrunkHalfX : normHalfX) + SafetyPad;
+                    float pHalfY = (isShrunkNow ? shrunkHalfY : normHalfY) + SafetyPad;
+
+                    EvaluateHazards(ref s, pCenterX, pCenterY, pHalfX, pHalfY, t, postHitGrace);
                 }
 
                 if (s.PostUnshrinkTicks > 0)
@@ -187,6 +199,8 @@ namespace CupheadBot
             {
                 PlaneSimState s = beamEndState;
                 s.FirstHitTick = 999;
+                s.FirstRealHitTick = 999;
+                s.FirstHitDist = 0f;
                 s.FirstHitHazardId = 0;
                 s.FirstHitHazardName = null;
                 s.FirstHitSimPos = Vector2.zero;
@@ -308,8 +322,17 @@ namespace CupheadBot
 
                 if (!smokeInvuln)
                 {
-                    float pHalf = 37.5f + SafetyPad;
-                    EvaluateHazards(ref s, pCenterX, pCenterY, pHalf, t, false);
+                    bool isRealCollider = (state.PlaneShrunk && state.PlayerBounds.size.y < 25f) ||
+                                          (!state.PlaneShrunk && state.PlayerBounds.size.y > 1f && state.PlayerBounds.size.y < 60f);
+                    float shrunkHalfX = isRealCollider ? 17.5f : 22.5f;
+                    float shrunkHalfY = isRealCollider ? 7.0f : 22.5f;
+                    float normHalfX = 37.5f;
+                    float normHalfY = isRealCollider ? 25.0f : 37.5f;
+                    bool isShrunkNow = s.ShrinkState == PlanePlayerAnimationController.ShrinkStates.Shrunk;
+
+                    float pHalfX = (isShrunkNow ? shrunkHalfX : normHalfX) + SafetyPad;
+                    float pHalfY = (isShrunkNow ? shrunkHalfY : normHalfY) + SafetyPad;
+                    EvaluateHazards(ref s, pCenterX, pCenterY, pHalfX, pHalfY, t, false);
                 }
 
                 if (s.PostUnshrinkTicks > 0)
@@ -391,26 +414,26 @@ namespace CupheadBot
         }
 
         private static void EvaluateHazards(
-            ref PlaneSimState s, float pCenterX, float pCenterY, float pHalf, int t, bool postHitGrace)
+            ref PlaneSimState s, float pCenterX, float pCenterY, float pHalfX, float pHalfY, int t, bool postHitGrace)
         {
             int count = PlaneFrameCache.HazardCount;
             int baseIdx = t * count;
 
             for (int h = 0; h < count; h++)
             {
-                BakedPlaneHazard bh = PlaneFrameCache.Hazards[baseIdx + h];
+                ref BakedPlaneHazard bh = ref PlaneFrameCache.Hazards[baseIdx + h];
                 if (t < bh.ActiveFromTick || t >= bh.ActiveUntilTick)
                     continue;
                 if (s.ParriedRootId != 0 && bh.RootInstanceId == s.ParriedRootId)
                     continue;
 
-                float dxAbs = Mathf.Abs(pCenterX - bh.CenterX);
-                float gapX = dxAbs - (pHalf + bh.BoundHalfX);
-                float dyAbs = Mathf.Abs(pCenterY - bh.CenterY);
-                float gapY = dyAbs - (pHalf + bh.BoundHalfY);
+                float dxAbs = pCenterX >= bh.CenterX ? pCenterX - bh.CenterX : bh.CenterX - pCenterX;
+                float gapX = dxAbs - (pHalfX + bh.BoundHalfX);
+                float dyAbs = pCenterY >= bh.CenterY ? pCenterY - bh.CenterY : bh.CenterY - pCenterY;
+                float gapY = dyAbs - (pHalfY + bh.BoundHalfY);
 
                 bool ignoreDistForParry = BossHints.Current.PreferParries && bh.IsParryable &&
-                                       s.ParryState == PlanePlayerParryController.ParryState.Ready;
+                                          s.ParryState == PlanePlayerParryController.ParryState.Ready;
 
                 if (gapX > 160f || gapY > 160f)
                 {
@@ -424,7 +447,7 @@ namespace CupheadBot
                     continue;
                 }
 
-                float dist = ComputeBakedDistance(in bh, pCenterX, pCenterY, pHalf, dxAbs, dyAbs, gapX, gapY);
+                float dist = ComputeBakedDistance(in bh, pCenterX, pCenterY, pHalfX, pHalfY, dxAbs, dyAbs, gapX, gapY);
 
                 if (!ignoreDistForParry)
                 {
@@ -435,13 +458,27 @@ namespace CupheadBot
 
                 if (dist <= 0f && !postHitGrace)
                 {
+                    float pRealHalfX = pHalfX - SafetyPad;
+                    float pRealHalfY = pHalfY - SafetyPad;
+                    float realGapX = dxAbs - (pRealHalfX + bh.BoundHalfX);
+                    float realGapY = dyAbs - (pRealHalfY + bh.BoundHalfY);
+                    float realDist = ComputeBakedDistance(in bh, pCenterX, pCenterY, pRealHalfX, pRealHalfY, dxAbs, dyAbs, realGapX, realGapY);
+
+                    if (realDist <= 0f && t < s.FirstRealHitTick)
+                        s.FirstRealHitTick = t;
+
                     if (t < s.FirstHitTick)
                     {
                         s.FirstHitTick = t;
+                        s.FirstHitDist = realDist;
                         s.FirstHitHazardId = bh.RootInstanceId;
                         s.FirstHitHazardName = bh.Name;
                         s.FirstHitSimPos = new Vector2(pCenterX, pCenterY);
                         s.FirstHitHazPos = new Vector2(bh.CenterX, bh.CenterY);
+                    }
+                    else if (t == s.FirstHitTick && realDist < s.FirstHitDist)
+                    {
+                        s.FirstHitDist = realDist;
                     }
                     s.HitCount++;
                     if (bh.IsHardHazard || t < 18)
@@ -459,38 +496,41 @@ namespace CupheadBot
         }
 
         private static float ComputeBakedDistance(
-            in BakedPlaneHazard bh, float pCenterX, float pCenterY, float pHalf,
+            in BakedPlaneHazard bh, float pCenterX, float pCenterY, float pHalfX, float pHalfY,
             float dxAbs, float dyAbs, float gapX, float gapY)
         {
             if (bh.Shape == 0)
             {
                 if (gapX <= 0f && gapY <= 0f) return gapX > gapY ? gapX : gapY;
-                if (gapX > 0f && gapY > 0f) return (float)Math.Sqrt(gapX * gapX + gapY * gapY);
+                if (gapX > 0f && gapY > 0f) return (float)System.Math.Sqrt(gapX * gapX + gapY * gapY);
                 return gapX > gapY ? gapX : gapY;
             }
             if (bh.Shape == 1)
             {
-                float cdx = Mathf.Max(dxAbs - (pHalf + bh.Uncertainty), 0f);
-                float cdy = Mathf.Max(dyAbs - (pHalf + bh.Uncertainty), 0f);
-                return (float)Math.Sqrt(cdx * cdx + cdy * cdy) - bh.HalfX;
+                float cdx = dxAbs > (pHalfX + bh.Uncertainty) ? dxAbs - (pHalfX + bh.Uncertainty) : 0f;
+                float cdy = dyAbs > (pHalfY + bh.Uncertainty) ? dyAbs - (pHalfY + bh.Uncertainty) : 0f;
+                return (float)System.Math.Sqrt(cdx * cdx + cdy * cdy) - bh.HalfX;
             }
-            if (gapX > 0f && gapY > 0f) return (float)Math.Sqrt(gapX * gapX + gapY * gapY);
+            if (gapX > 0f && gapY > 0f) return (float)System.Math.Sqrt(gapX * gapX + gapY * gapY);
             if (gapX > 0f) return gapX;
             if (gapY > 0f) return gapY;
 
-            float cHalf = pHalf + bh.Uncertainty;
+            float cHalfX = pHalfX + bh.Uncertainty;
+            float cHalfY = pHalfY + bh.Uncertainty;
             float diffX = bh.CenterX - pCenterX;
             float diffY = bh.CenterY - pCenterY;
-            float absCos = Mathf.Abs(bh.Cos);
-            float absSin = Mathf.Abs(bh.Sin);
+            float absCos = bh.Cos >= 0f ? bh.Cos : -bh.Cos;
+            float absSin = bh.Sin >= 0f ? bh.Sin : -bh.Sin;
 
-            float gapAx = Mathf.Abs(diffX * bh.Cos + diffY * bh.Sin) - ((absCos + absSin) * cHalf + bh.HalfX);
+            float gapAx = (diffX * bh.Cos + diffY * bh.Sin >= 0f ? diffX * bh.Cos + diffY * bh.Sin : -(diffX * bh.Cos + diffY * bh.Sin)) - (absCos * cHalfX + absSin * cHalfY + bh.HalfX);
             if (gapAx > 0f) return gapAx;
 
-            float gapAy = Mathf.Abs(-diffX * bh.Sin + diffY * bh.Cos) - ((absSin + absCos) * cHalf + bh.HalfY);
+            float gapAy = (-diffX * bh.Sin + diffY * bh.Cos >= 0f ? -diffX * bh.Sin + diffY * bh.Cos : -(-diffX * bh.Sin + diffY * bh.Cos)) - (absSin * cHalfX + absCos * cHalfY + bh.HalfY);
             if (gapAy > 0f) return gapAy;
 
-            return Mathf.Max(Mathf.Max(gapX, gapY), Mathf.Max(gapAx, gapAy));
+            float m1 = gapX > gapY ? gapX : gapY;
+            float m2 = gapAx > gapAy ? gapAx : gapAy;
+            return m1 > m2 ? m1 : m2;
         }
 
         public static PlaneSimResult FinalizeResult(in PlaneSimState s)
@@ -509,6 +549,8 @@ namespace CupheadBot
                 FirstHitHazardName = s.FirstHitHazardName,
                 FirstHitSimPos = s.FirstHitSimPos,
                 FirstHitHazPos = s.FirstHitHazPos,
+                FirstRealHitTick = s.FirstRealHitTick,
+                FirstHitDist = s.FirstHitDist,
                 HitCount = s.HitCount,
                 FirstHardHitTick = s.FirstHardHitTick,
                 HardHitCount = s.HardHitCount,

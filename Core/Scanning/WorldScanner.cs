@@ -36,6 +36,10 @@ namespace CupheadBot
             typeof(DamageDealer).GetField("damageTypes", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo _collisionParentField =
             typeof(CollisionChild).GetField("collisionParent", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo _ccOnPlayerCollisionField =
+            typeof(CollisionChild).GetField("OnPlayerCollision", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo _ccOnAnyCollisionField =
+            typeof(CollisionChild).GetField("OnAnyCollision", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo _bpAccumGravField =
             typeof(BasicProjectile).GetField("_accumulativeGravity", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo _cloudSpeedField =
