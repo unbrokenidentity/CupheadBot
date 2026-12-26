@@ -71,10 +71,13 @@ namespace CupheadBot
             _lastBestResult = bestResult;
             LastAnyGroundSafe = anyGroundSafe;
 
+            bool isInvulnSuper = state.EquippedSuper == Super.level_super_invincible ||
+                                 state.EquippedSuper == Super.level_super_chalice_shield;
             bool panicSuper = bestResult.AnyHit && bestResult.FirstHitTick <= 10 &&
                               !state.IsPostHitInvuln && !state.ChaliceShieldOn &&
                               state.SuperMeter >= 50f && state.EquippedCharm != Charm.charm_EX &&
-                              IsGroundPanicSuperArt(state.EquippedSuper);
+                              IsGroundPanicSuperArt(state.EquippedSuper) &&
+                              (!state.FloorIsDangerous || isInvulnSuper || state.PlayerHP <= 1);
 
             ApplyControls(
                 state,

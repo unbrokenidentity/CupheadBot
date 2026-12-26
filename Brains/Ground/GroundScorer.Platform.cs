@@ -39,17 +39,19 @@ namespace CupheadBot
 
                 for (int i = 0; i < state.Platforms.Count; i++)
                 {
+                    if (BossHints.IsPlatformDying(state, i)) continue;
                     var p = state.Platforms[i];
                     float px = p.Bounds.center.x;
                     float pxProj = px + p.Velocity.x * 0.45f;
+                    float pxProjEnd = px + p.Velocity.x * 0.75f;
+                    if (hasSafeBounds && IsOutsideSafeSpan(px, pxProjEnd, safeLeft, safeRight)) continue;
+                    if (pxProjEnd < state.ArenaLeft + 90f || pxProjEnd > state.ArenaRight - 90f) continue;
                     float py = p.Bounds.max.y + Mathf.Clamp(p.Velocity.y * 0.25f, -40f, 40f);
                     float dy = py - state.PlayerPos.y;
                     if (dy < 20f || dy > maxStepDy) continue;
 
                     foundReachable = true;
                     float s = dy * 2.0f - Mathf.Abs(px - state.PlayerPos.x) * 0.9f;
-                    if (BossHints.IsPlatformDying(state, i)) s -= 4000f;
-                    if (hasSafeBounds && IsOutsideSafeSpan(px, pxProj, safeLeft, safeRight)) s -= 5000f;
                     if (BossHints.Current.IsXInAvoidColumn(pxProj, 40f)) s -= 800f;
                     if (s > bestClimbScore)
                     {
@@ -65,14 +67,16 @@ namespace CupheadBot
                 float bestAboveX = clusterCenterX;
                 for (int i = 0; i < state.Platforms.Count; i++)
                 {
+                    if (BossHints.IsPlatformDying(state, i)) continue;
                     var p = state.Platforms[i];
                     float px = p.Bounds.center.x;
                     float pxProj = px + p.Velocity.x * 0.45f;
+                    float pxProjEnd = px + p.Velocity.x * 0.75f;
+                    if (hasSafeBounds && IsOutsideSafeSpan(px, pxProjEnd, safeLeft, safeRight)) continue;
+                    if (pxProjEnd < state.ArenaLeft + 90f || pxProjEnd > state.ArenaRight - 90f) continue;
                     if (p.Bounds.max.y <= state.PlayerPos.y + 20f) continue;
 
                     float s = -p.Bounds.max.y * 0.01f;
-                    if (BossHints.IsPlatformDying(state, i)) s -= 4000f;
-                    if (hasSafeBounds && IsOutsideSafeSpan(px, pxProj, safeLeft, safeRight)) s -= 5000f;
                     if (BossHints.Current.IsXInAvoidColumn(pxProj, 40f)) s -= 800f;
                     if (s > bestAboveScore)
                     {
@@ -101,7 +105,7 @@ namespace CupheadBot
 
                 if (BossHints.IsPlatformDying(state, i)) s -= 4000f;
                 if (p.Velocity.y < -40f) s -= 900f;
-                if (hasSafeBounds && IsOutsideSafeSpan(px, pxProj, safeLeft, safeRight)) s -= 5000f;
+                if (hasSafeBounds && IsOutsideSafeSpan(px, px + p.Velocity.x * 0.75f, safeLeft, safeRight)) s -= 5000f;
 
                 float wallDist = Mathf.Min(pxProj - state.ArenaLeft, state.ArenaRight - pxProj);
                 if (wallDist < 260f) s -= (260f - wallDist) * 6.0f;

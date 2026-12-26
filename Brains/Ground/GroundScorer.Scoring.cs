@@ -270,7 +270,7 @@ namespace CupheadBot
             else if (anySoft)
                 utility += firstHitTick * 600f;
 
-            if (hasSmokeDash && minPostDashHazardDist < 24f)
+            if (!anyHard && hasSmokeDash && minPostDashHazardDist < 24f)
             {
                 utility -= (24f - minPostDashHazardDist) * 550f;
                 if (minPostDashHazardDist < 14f)
@@ -551,6 +551,8 @@ namespace CupheadBot
                 if (res.EndOnPlatform)
                 {
                     score += 800f;
+                    if (BossHints.Current.PreferLowPlatforms)
+                        score -= Mathf.Max(0f, res.EndPos.y - lowestPlatY) * 1.4f;
                     if (res.MinPlatEdgeDist < 22f)
                         score -= (22f - res.MinPlatEdgeDist) * 35f;
                     if (IsPlatformDyingCached(res.EndPlatIdx))

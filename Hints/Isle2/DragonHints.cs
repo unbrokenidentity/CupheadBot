@@ -23,6 +23,7 @@ namespace CupheadBot
         private DragonLevelLeftSideDragon _leftDragon;
         private DragonLevelDragon _dragon;
         private BoxCollider2D _torchCollider;
+        private Animator _middleHeadAnim;
         private DragonLevelFireMarcher[] _fireMarchers = new DragonLevelFireMarcher[0];
 
         public override int RefreshInterval => 10;
@@ -33,6 +34,7 @@ namespace CupheadBot
             _leftDragon = null;
             _dragon = null;
             _torchCollider = null;
+            _middleHeadAnim = null;
             _fireMarchers = new DragonLevelFireMarcher[0];
         }
 
@@ -42,19 +44,28 @@ namespace CupheadBot
             if (_leftDragon == null) _leftDragon = Object.FindObjectOfType<DragonLevelLeftSideDragon>();
             if (_dragon == null) _dragon = Object.FindObjectOfType<DragonLevelDragon>();
 
-            if (_leftDragon != null && _torchCollider == null)
+            if (_leftDragon != null && _torchCollider == null && _leftMiddleHeadField != null)
             {
-                foreach (var col in _leftDragon.GetComponentsInChildren<BoxCollider2D>(true))
+                var mh = _leftMiddleHeadField.GetValue(_leftDragon) as Transform;
+                if (mh != null)
                 {
-                    if (col != null && col.gameObject.name == "Torch")
+                    _middleHeadAnim = mh.GetComponent<Animator>();
+                    foreach (var col in mh.GetComponentsInChildren<BoxCollider2D>(true))
                     {
-                        _torchCollider = col;
-                        break;
+                        if (col != null && col.gameObject.name == "Torch")
+                        {
+                            _torchCollider = col;
+                            break;
+                        }
                     }
+                    if (_torchCollider == null)
+                        _torchCollider = mh.GetComponent<BoxCollider2D>();
                 }
             }
 
-            if (_leftDragon != null && _leftDragon.state == DragonLevelLeftSideDragon.State.Fire)
+            if (_leftDragon != null &&
+                (_leftDragon.state == DragonLevelLeftSideDragon.State.Fire ||
+                 _leftDragon.state == DragonLevelLeftSideDragon.State.Transition))
                 _fireMarchers = Object.FindObjectsOfType<DragonLevelFireMarcher>();
             else if (_fireMarchers.Length > 0)
                 _fireMarchers = new DragonLevelFireMarcher[0];
@@ -90,6 +101,13 @@ namespace CupheadBot
                     hints.SafeRight = state.ArenaRight - 40f;
                     hints.PreferHighPlatforms = true;
                 }
+                else if (_leftDragon.state == DragonLevelLeftSideDragon.State.Transition)
+                {
+                    hints.HasSafeBounds = true;
+                    hints.SafeLeft = _leftDragon.transform.position.x + 175f;
+                    hints.SafeRight = state.ArenaRight - 40f;
+                    hints.PreferHighPlatforms = true;
+                }
                 else if (_leftDragon.state == DragonLevelLeftSideDragon.State.ThreeHeads)
                 {
                     hints.HasSafeBounds = true;
@@ -98,10 +116,15 @@ namespace CupheadBot
                     hints.HasPreferredX = true;
                     hints.PreferredX = 140f;
 
+                    bool torchActive = _torchCollider != null && _torchCollider.enabled && _torchCollider.gameObject.activeInHierarchy;
                     bool torchThreat = TryGetTorchTiming(out float torchDelay, out float torchY, out _);
-                    if (torchThreat && torchDelay <= 0.42f && state.PlayerPos.y < torchY - 25f)
+                    if (torchActive || (torchThreat && torchDelay <= 0.85f))
                     {
-                        hints.PreferLowPlatforms = true;
+                        float effectiveY = torchActive ? _torchCollider.transform.TransformPoint(_torchCollider.offset).y : torchY;
+                        if (state.PlayerPos.y >= effectiveY + 55f)
+                            hints.PreferHighPlatforms = true;
+                        else
+                            hints.PreferLowPlatforms = true;
                     }
                     else if (state.PlayerPos.y < -120f || state.PlayerPos.y > 0f)
                     {
@@ -125,7 +148,7 @@ namespace CupheadBot
             if (!TryGetTorchTiming(out float activeDelay, out float torchY, out float torchHeight))
                 return;
 
-            if (activeDelay > 0.42f)
+            if (activeDelay > 0.85f)
                 return;
 
             float leftX = -125f;
@@ -186,20 +209,38 @@ namespace CupheadBot
             float loopLen = info4.length > 0.01f ? info4.length : 0.20f;
             float fracRem = 1f - (info4.normalizedTime % 1f);
 
+            bool torchOn = _middleHeadAnim != null && _middleHeadAnim.GetBool("TorchOn");
             if (isCont)
-                activeDelay = 0f;
+            {
+                if (torchOn && _middleHeadAnim != null)
+                {
+                    var mhInfo = _middleHeadAnim.GetCurrentAnimatorStateInfo(0);
+                    float mhLen = mhInfo.length > 0.01f ? mhInfo.length : 0.25f;
+                    activeDelay = Mathf.Clamp((1f - Mathf.Clamp01(mhInfo.normalizedTime)) * mhLen - 0.03f, 0f, 0.35f);
+                }
+                else
+                {
+                    activeDelay = Mathf.Max(0.04f, (1f - Mathf.Clamp01(info4.normalizedTime)) * loopLen);
+                }
+            }
             else if (isWarn1)
-                activeDelay = Mathf.Max(0f, (Mathf.Max(0, warnDur1 - counter) + fracRem) * loopLen);
+            {
+                activeDelay = Mathf.Max(0f, 0.28f + (Mathf.Max(0, warnDur1 - counter) + fracRem) * loopLen);
+            }
             else if (isWarn2)
-                activeDelay = Mathf.Max(0f, (Mathf.Max(0, warnDur2 - counter) + fracRem) * loopLen);
+            {
+                activeDelay = Mathf.Max(0f, 0.20f + (Mathf.Max(0, warnDur2 - counter) + fracRem) * loopLen);
+            }
             else
-                activeDelay = Mathf.Max(0.40f, warnDur1 * loopLen + 0.15f);
+            {
+                activeDelay = Mathf.Max(0.45f, warnDur1 * loopLen + 0.28f);
+            }
 
             if (_torchCollider != null)
             {
                 float colY = _torchCollider.transform.TransformPoint(_torchCollider.offset).y;
                 centerY = Mathf.Clamp(colY, 15f, 28f);
-                height = Mathf.Max(95f, Mathf.Abs(_torchCollider.size.y * _torchCollider.transform.lossyScale.y) + 8f);
+                height = Mathf.Max(100f, Mathf.Abs(_torchCollider.size.y * _torchCollider.transform.lossyScale.y) + 8f);
             }
             else if (_leftMiddleHeadField != null)
             {
@@ -213,7 +254,8 @@ namespace CupheadBot
         public override void PostProcessEntities(WorldState state)
         {
             bool isThreeHeads = _leftDragon != null &&
-                                _leftDragon.state == DragonLevelLeftSideDragon.State.ThreeHeads;
+                                (_leftDragon.state == DragonLevelLeftSideDragon.State.ThreeHeads ||
+                                 _leftDragon.state == DragonLevelLeftSideDragon.State.Transition);
 
             for (int i = state.Targets.Count - 1; i >= 0; i--)
             {
@@ -221,13 +263,15 @@ namespace CupheadBot
                     state.Targets.RemoveAt(i);
             }
 
-            for (int i = 0; i < state.Hazards.Count; i++)
+            for (int i = state.Hazards.Count - 1; i >= 0; i--)
             {
                 var hz = state.Hazards[i];
                 if (hz.Name.StartsWith("Dragon_FireMarcher"))
                 {
                     bool foundFm = TryGetFireMarcherKinematics(hz.RootInstanceId, out bool wantsJump, out bool inJumpAnim, out float moveSpd, out float grav);
-                    bool airborne = inJumpAnim || Mathf.Abs(hz.Velocity.y) > 80f || hz.Bounds.center.y > -220f;
+                    bool airborne = foundFm
+                        ? (inJumpAnim || (wantsJump && (Mathf.Abs(hz.Velocity.y) > 100f || hz.Bounds.min.y > -255f)))
+                        : (Mathf.Abs(hz.Velocity.y) > 80f || hz.Bounds.min.y > -255f);
                     if (airborne)
                     {
                         hz.IsExactProjectile = true;
@@ -268,13 +312,28 @@ namespace CupheadBot
                     continue;
                 }
 
-                if (isThreeHeads &&
-                    (hz.Name == "TopLayer" || hz.Name == "MidLayer" ||
-                     hz.Name == "BottomLayer" || hz.Name == "Tail"))
+                if (hz.Name == "Tail")
                 {
+                    if (hz.Bounds.max.y < state.PitY && (_dragonTail == null || _dragonTail.state == DragonLevelTail.State.Idle))
+                    {
+                        state.Hazards.RemoveAt(i);
+                        continue;
+                    }
+                    hz.Velocity.x = 0f;
                     hz.Acceleration = Vector2.zero;
                     hz.MaxAccPredictT = 0f;
-                    hz.MaxVelPredictT = hz.Name == "Tail" ? 0.06f : 0f;
+                    hz.MaxVelPredictT = 0.06f;
+                    state.Hazards[i] = hz;
+                    continue;
+                }
+
+                if (hz.Name == "Head" || hz.Name == "DamageBox" || hz.Name == "Fire" ||
+                    (isThreeHeads && (hz.Name == "TopLayer" || hz.Name == "MidLayer" || hz.Name == "BottomLayer")))
+                {
+                    hz.Velocity = Vector2.zero;
+                    hz.Acceleration = Vector2.zero;
+                    hz.MaxAccPredictT = 0f;
+                    hz.MaxVelPredictT = -1f;
                     state.Hazards[i] = hz;
                     continue;
                 }
