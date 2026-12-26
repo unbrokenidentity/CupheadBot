@@ -9,6 +9,11 @@ namespace CupheadBot
     {
         public static string DumpToFile(string reason)
         {
+            return DumpToFile(reason, OutputFilePath);
+        }
+
+        public static string DumpToFile(string reason, string outputPath)
+        {
             RefreshLiveAuditIfNeeded();
 
             var sb = new StringBuilder(65536);
@@ -60,7 +65,10 @@ namespace CupheadBot
                 AppendColliderAudit(sb, _liveAuditColliders, _liveAuditCount, "LIVE COLLIDER AUDIT (NEAREST AROUND PLAYER)");
             }
 
-            string path = OutputFilePath;
+            string path = string.IsNullOrEmpty(outputPath) ? OutputFilePath : outputPath;
+            string dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir))
+                Directory.CreateDirectory(dir);
             File.WriteAllText(path, sb.ToString());
             return path;
         }

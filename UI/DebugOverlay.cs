@@ -200,6 +200,7 @@ namespace CupheadBot
             int candCount = isPlane ? PlaneBrain.LastCandidateCount : GroundBrain.LastCandidateCount;
 
             int lines = 5;
+            if (GauntletRunner.IsRunning) lines += 1;
             if (BotInput.Enabled)
             {
                 lines += 2;
@@ -222,6 +223,12 @@ namespace CupheadBot
                 string.Format("Bot: {0}  |  {1}  [F1:AI F2:All F3:Log F4:HUD]", BotInput.Enabled ? "ON" : "OFF", state.Mode),
                 BotInput.Enabled ? ColText : ColMuted);
             cy += lineH;
+
+            if (GauntletRunner.IsRunning)
+            {
+                DrawLine(x + 8f, cy, width - 16f, GauntletRunner.HudStatusText, ColWarn);
+                cy += lineH;
+            }
 
             DrawLine(x + 8f, cy, width - 16f,
                 string.Format("Action: {0} ({1:0})", action, score),

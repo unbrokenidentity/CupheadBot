@@ -48,6 +48,14 @@ namespace CupheadBot
                 string path = FlightRecorder.DumpToFile("Manual F3");
                 Logger.LogInfo("BlackBox saved to: " + path);
             }
+
+            if (Input.GetKeyDown(KeyCode.F5))
+                GauntletRunner.Toggle();
+
+            if (Input.GetKeyDown(KeyCode.F6))
+                GauntletRunner.SkipCurrent();
+
+            GauntletRunner.Update();
         }
 
         private void FixedUpdate()
@@ -90,6 +98,7 @@ namespace CupheadBot
                         GroundBrain.LastShootOut, GroundBrain.LastJumpOut, GroundBrain.LastDashOut,
                         GroundBrain.LastLockOut, GroundBrain.LastSuperOut, GroundBrain.LastSwitchOut, source + "Sub");
                 }
+                GauntletRunner.OnFixedUpdate(_instance._state);
                 LastScanMs = ElapsedMs(startTs, reuseScanEndTs);
                 LastPlanMs = ElapsedMs(reusePlanStartTs, Stopwatch.GetTimestamp());
                 LastTotalMs = ElapsedMs(startTs, Stopwatch.GetTimestamp());
@@ -106,6 +115,7 @@ namespace CupheadBot
                 BotInput.ClearAll();
                 BotInput.StepFixedUpdate();
                 FlightRecorder.Record(_instance._state, 0f, 0f, false, false, false, false, false, false, source);
+                GauntletRunner.OnFixedUpdate(_instance._state);
                 LastScanMs = scanMs;
                 LastPlanMs = 0f;
                 LastTotalMs = ElapsedMs(startTs, Stopwatch.GetTimestamp());
@@ -123,6 +133,7 @@ namespace CupheadBot
                     PlaneBrain.LastRawAxisX, PlaneBrain.LastRawAxisY,
                     PlaneBrain.LastShootOut, PlaneBrain.LastParryOut, PlaneBrain.LastShrinkOut,
                     false, PlaneBrain.LastSuperOut, PlaneBrain.LastSwitchOut, source);
+                GauntletRunner.OnFixedUpdate(_instance._state);
                 LastScanMs = scanMs;
                 LastPlanMs = ElapsedMs(planStartTs, planEndTs);
                 LastTotalMs = ElapsedMs(startTs, Stopwatch.GetTimestamp());
@@ -136,6 +147,7 @@ namespace CupheadBot
                     GroundBrain.LastRawAxisX, GroundBrain.LastRawAxisY,
                     GroundBrain.LastShootOut, GroundBrain.LastJumpOut, GroundBrain.LastDashOut,
                     GroundBrain.LastLockOut, GroundBrain.LastSuperOut, GroundBrain.LastSwitchOut, source);
+                GauntletRunner.OnFixedUpdate(_instance._state);
                 LastScanMs = scanMs;
                 LastPlanMs = ElapsedMs(planStartTs, planEndTs);
                 LastTotalMs = ElapsedMs(startTs, Stopwatch.GetTimestamp());

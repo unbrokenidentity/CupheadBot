@@ -46,10 +46,8 @@
 	</ItemGroup>
 
 	<Target Name="ValidateCupheadDir" BeforeTargets="ResolveAssemblyReferences">
-		<Error Condition="'$(CupheadDir)' == '' or !Exists('$(CupheadDir)\Cuphead_Data\Managed\Assembly-CSharp.dll')"
-			   Text="Cuphead directory not found! Create CupheadBot.csproj.user with &lt;CupheadDir&gt;...&lt;/CupheadDir&gt; or pass -p:CupheadDir=&quot;PATH&quot;." />
-		<Error Condition="!Exists('$(CupheadDir)\BepInEx\core\BepInEx.dll')"
-			   Text="BepInEx was not found in '$(CupheadDir)\BepInEx\core'. Install BepInEx 5 into your Cuphead folder first." />
+		<Error Condition="'$(CupheadDir)' == '' or !Exists('$(CupheadDir)\Cuphead_Data\Managed\Assembly-CSharp.dll')" Text="Cuphead directory not found! Create CupheadBot.csproj.user with &lt;CupheadDir&gt;...&lt;/CupheadDir&gt; or pass -p:CupheadDir=&quot;PATH&quot;." />
+		<Error Condition="!Exists('$(CupheadDir)\BepInEx\core\BepInEx.dll')" Text="BepInEx was not found in '$(CupheadDir)\BepInEx\core'. Install BepInEx 5 into your Cuphead folder first." />
 	</Target>
 
 	<Target Name="PostBuild" AfterTargets="PostBuildEvent" Condition="'$(SkipPluginCopy)' != 'true' and Exists('$(CupheadDir)\BepInEx')">

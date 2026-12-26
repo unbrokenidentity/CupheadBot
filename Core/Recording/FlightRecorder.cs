@@ -178,6 +178,9 @@ namespace CupheadBot
         public static float LastSimErrWorstHazard = 0f;
         public static string LastSimErrHazardName = "";
         public static bool AutoDumpOnWin = false;
+        public static bool SuppressAutoDump = false;
+        public static int IncidentCount => _incidentCount;
+        public static AnomalyFlags LastAnomalies { get; private set; }
 
         private class FrameSlot
         {
@@ -357,7 +360,7 @@ namespace CupheadBot
             {
                 if (_wasInLevel)
                 {
-                    if (AutoDumpOnWin && BotInput.Enabled && Level.Current != null && Level.Won && !_autoDumpedThisWin)
+                    if (!SuppressAutoDump && AutoDumpOnWin && BotInput.Enabled && Level.Current != null && Level.Won && !_autoDumpedThisWin)
                     {
                         _autoDumpedThisWin = true;
                         DumpToFile("Auto-dump on win");
@@ -391,6 +394,7 @@ namespace CupheadBot
                 LastSimErrPlayer = 0f;
                 LastSimErrWorstHazard = 0f;
                 LastSimErrHazardName = "";
+                LastAnomalies = AnomalyFlags.None;
             }
 
             _tickCounter++;
@@ -398,6 +402,7 @@ namespace CupheadBot
 
             FrameSlot slot = _ring[_ringHead];
             FillSlot(slot, state, rawAxisX, rawAxisY, shoot, jump, dash, lockAim, super, switchWeapon, stepSource);
+            LastAnomalies = slot.Anomalies;
             _ringHead = (_ringHead + 1) % RingSize;
 
             if (jump && state.Parryables.Count > 0)
@@ -443,7 +448,7 @@ namespace CupheadBot
             _prevStoned = state.PlaneIsStoned;
             _prevReversed = state.ControlsReversed;
 
-            if (BotInput.Enabled && state.PlayerHP <= 0 && !_autoDumpedThisDeath && _activeRecordingIdx < 0)
+            if (!SuppressAutoDump && BotInput.Enabled && state.PlayerHP <= 0 && !_autoDumpedThisDeath && _activeRecordingIdx < 0)
             {
                 _autoDumpedThisDeath = true;
                 DumpToFile("Auto-dump on death");
