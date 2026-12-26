@@ -151,7 +151,7 @@ namespace CupheadBot
                 s.MinHazardDist,
                 s.MinPostUnshrinkDist);
 
-            TacticalResult tactical = EvaluateTacticalConstraints(state, s.Pos, in ctx);
+            TacticalResult tactical = EvaluateTacticalConstraints(state, s.Pos, in ctx, isIntermediate: true);
             utility += tactical.Utility;
 
             utility += EvaluateCombatPositioning(state, s.Pos, in ctx);
@@ -239,7 +239,7 @@ namespace CupheadBot
                 res.MinPostUnshrinkDist);
 
             // Tier 2: hard tactical constraints (lexicographic)
-            TacticalResult tactical = EvaluateTacticalConstraints(state, res.EndPos, in ctx);
+            TacticalResult tactical = EvaluateTacticalConstraints(state, res.EndPos, in ctx, isIntermediate: false);
             float tacticalUtil = tactical.Utility;
 
             float terminalUtil = 0f;
@@ -395,7 +395,7 @@ namespace CupheadBot
             return score;
         }
 
-        private static TacticalResult EvaluateTacticalConstraints(WorldState state, Vector2 pos, in ScoringContext ctx)
+        private static TacticalResult EvaluateTacticalConstraints(WorldState state, Vector2 pos, in ScoringContext ctx, bool isIntermediate)
         {
             int constraintRank = 2;
             float score = 0f;
@@ -429,6 +429,7 @@ namespace CupheadBot
 
             int colCount = BossHints.Current.AvoidColumnCount;
             bool inAvoidColumn = false;
+            bool idealXSafe = !BossHints.Current.IsXInAvoidColumn(ctx.IdealX);
             for (int i = 0; i < colCount; i++)
             {
                 if (!BossHints.Current.GetAvoidColumn(i, out float ax, out float ahw)) continue;
@@ -436,13 +437,19 @@ namespace CupheadBot
                 if (dx < ahw)
                 {
                     inAvoidColumn = true;
-                    score -= 3500f + (ahw - dx) * 12f;
+                    score -= (isIntermediate && idealXSafe) ? 3500f : (3500f + (ahw - dx) * 12f);
                 }
             }
-            if (inAvoidColumn) constraintRank--;
+            if (inAvoidColumn)
+            {
+                constraintRank--;
+                if (isIntermediate && idealXSafe)
+                    score -= Mathf.Abs(pos.x - ctx.IdealX) * 6f;
+            }
 
             int avoidYCount = BossHints.Current.AvoidPlaneYCount;
             bool inAvoidY = false;
+            bool idealYSafe = !BossHints.Current.IsYInAvoidPlane(ctx.IdealY + 20f);
             for (int i = 0; i < avoidYCount; i++)
             {
                 if (!BossHints.Current.GetAvoidPlaneY(i, out float ay, out float ahh)) continue;
@@ -450,10 +457,15 @@ namespace CupheadBot
                 if (dy < ahh)
                 {
                     inAvoidY = true;
-                    score -= 3500f + (ahh - dy) * 14f;
+                    score -= (isIntermediate && idealYSafe) ? 3500f : (3500f + (ahh - dy) * 14f);
                 }
             }
-            if (inAvoidY) constraintRank--;
+            if (inAvoidY)
+            {
+                constraintRank--;
+                if (isIntermediate && idealYSafe)
+                    score -= Mathf.Abs(pos.y - ctx.IdealY) * 8f;
+            }
 
             return new TacticalResult
             {

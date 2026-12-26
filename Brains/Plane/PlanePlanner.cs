@@ -6,9 +6,9 @@ namespace CupheadBot
     internal static class PlanePlanner
     {
         // Keep all root actions alive through the final beam step.
-        private static readonly int[] StepBeamWidths = { 18, 28, 28, 28 };
-        private const int MaxBeamWidth = 28;
-        private const int MaxCandidates = 512;
+        private static readonly int[] StepBeamWidths = { 18, 36, 36, 36 };
+        private const int MaxBeamWidth = 36;
+        private const int MaxCandidates = 768; // 36 * 18 = 648
         private const int MaxTerminalChecks = 18;
         private const int NumSteps = PlaneManeuvers.NumSteps;
 
@@ -34,6 +34,7 @@ namespace CupheadBot
         private static readonly bool[] _pickedForTerminal = new bool[MaxCandidates];
         private static readonly bool[] _usedRoot = new bool[24];
         private static readonly int[] _usedRootCount = new int[24];
+        private static readonly bool[] _usedRootSameDir = new bool[24];
         private static readonly bool[] _pickedCand = new bool[MaxCandidates];
         private static readonly int[] _topCandIndices = new int[5];
 
@@ -420,6 +421,38 @@ namespace CupheadBot
                 _usedRootCount[_beamNext[bestIdx].RootIdx]++;
             }
 
+            // Preserve at least one same-direction continuation per root before backfilling
+            Array.Clear(_usedRootSameDir, 0, _usedRootSameDir.Length);
+            while (count < limit && count < candCount)
+            {
+                int bestIdx = -1;
+                ScoreRank bestScore = ScoreRank.Worst;
+                for (int i = 0; i < candCount; i++)
+                {
+                    if (_pickedCand[i]) continue;
+                    int r = _beamNext[i].RootIdx;
+                    if (_usedRootSameDir[r] || _usedRootCount[r] >= 2) continue;
+
+                    int act = GetStepAction(in _beamNext[i], step);
+                    if (PlaneManeuvers.All[act].AxisX != PlaneManeuvers.All[r].AxisX ||
+                        PlaneManeuvers.All[act].AxisY != PlaneManeuvers.All[r].AxisY)
+                        continue;
+
+                    if (_beamNext[i].IntermediateScore > bestScore)
+                    {
+                        bestScore = _beamNext[i].IntermediateScore;
+                        bestIdx = i;
+                    }
+                }
+                if (bestIdx < 0) break;
+
+                _beamCurr[count++] = _beamNext[bestIdx];
+                _pickedCand[bestIdx] = true;
+                int root = _beamNext[bestIdx].RootIdx;
+                _usedRootCount[root]++;
+                _usedRootSameDir[root] = true;
+            }
+
             // Fill any remaining slots with second-best branches
             while (count < limit && count < candCount)
             {
@@ -454,6 +487,14 @@ namespace CupheadBot
             if (step >= 3 && n.Action3 != _prevActions[3]) return false;
             if (step >= 4 && n.Action4 != _prevActions[4]) return false;
             return true;
+        }
+
+        private static int GetStepAction(in BeamNode n, int step)
+        {
+            if (step == 1) return n.Action1;
+            if (step == 2) return n.Action2;
+            if (step == 3) return n.Action3;
+            return n.Action4;
         }
 
         private static void ReplaySequence(
