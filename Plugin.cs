@@ -19,6 +19,8 @@ namespace CupheadBot
         public static float LastPlanMs = 0f;
         public static float LastTotalMs = 0f;
 
+        internal static int SubstepsThisFrame => _instance != null ? _instance._substepsThisFrame : 0;
+
         private static float ElapsedMs(long startTicks, long endTicks)
         {
             return (float)((endTicks - startTicks) * 1000.0 / Stopwatch.Frequency);

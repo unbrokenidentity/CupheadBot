@@ -28,6 +28,8 @@ namespace CupheadBot
         private static string _runLogsDir = "";
         private static bool _prevRunInBg = false;
         private static bool _diedThisFight = false;
+        private static int _prevVSyncCount = 1;
+        private static int _prevTargetFrameRate = -1;
 
         public static bool IsRunning => _phase != Phase.Idle;
 
@@ -73,6 +75,10 @@ namespace CupheadBot
             _prevRunInBg = Application.runInBackground;
             Application.runInBackground = true;
             FlightRecorder.SuppressAutoDump = true;
+
+            _prevVSyncCount = QualitySettings.vSyncCount;
+            _prevTargetFrameRate = Application.targetFrameRate;
+            QualitySettings.vSyncCount = 0;
 
             Debug.Log("[CupheadBot] Starting Gauntlet (" + _suite.Entries.Count + " bosses, TimeScale=" + _suite.TimeScale + "x)");
             BeginCurrentEntry();
@@ -183,6 +189,10 @@ namespace CupheadBot
                 if (!CupheadTime.IsPaused() && !lvl.Ending && Time.timeScale > 0.95f && Time.timeScale < _suite.TimeScale + 0.05f)
                     Time.timeScale = _suite.TimeScale;
 
+                int desiredFps = Mathf.Clamp(Mathf.RoundToInt(60f * _suite.TimeScale), 60, 240);
+                if (Application.targetFrameRate != desiredFps)
+                    Application.targetFrameRate = desiredFps;
+
                 return;
             }
 
@@ -238,6 +248,7 @@ namespace CupheadBot
             BotInput.ClearAll();
             _phase = Phase.PostFightWait;
             _phaseElapsedUnscaled = 0f;
+            Application.targetFrameRate = _prevTargetFrameRate;
         }
 
         private static void FinalizeAndAdvance(string status, bool saveBlackBox)
@@ -265,6 +276,8 @@ namespace CupheadBot
         {
             _phase = Phase.Idle;
             Time.timeScale = 1.0f;
+            Application.targetFrameRate = _prevTargetFrameRate;
+            QualitySettings.vSyncCount = _prevVSyncCount;
             Application.runInBackground = _prevRunInBg;
             FlightRecorder.SuppressAutoDump = false;
             BotInput.Enabled = false;

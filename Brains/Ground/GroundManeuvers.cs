@@ -264,6 +264,17 @@ namespace CupheadBot
                         return false;
                     }
                 }
+                if (BossHints.Current.HasSafeBounds && !BossHints.Current.HasPendingParrySwitch)
+                {
+                    float dashDir = (m == GroundManeuver.DashLeft) ? -1f : 1f;
+                    float dashEndX = s.Pos.x + dashDir * 300f;
+                    if ((m == GroundManeuver.DashLeft && dashEndX < BossHints.Current.SafeLeft - 25f) ||
+                        (m == GroundManeuver.DashRight && dashEndX > BossHints.Current.SafeRight + 25f))
+                    {
+                        pruneReason = "SafeBounds";
+                        return false;
+                    }
+                }
                 bool belowPlatformsOverDanger = world.FloorIsDangerous && world.Platforms.Count > 0 && s.Pos.y < lowestPlatY - 15f;
                 if (belowPlatformsOverDanger && (s.Grounded || s.VelYNorm < -0.05f))
                 {

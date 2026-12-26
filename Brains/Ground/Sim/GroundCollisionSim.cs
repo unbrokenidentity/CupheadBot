@@ -180,7 +180,9 @@ namespace CupheadBot
                         break;
                     }
                 }
-                else if (pdx < parry.ExtX + 46f && pdy < parry.ExtY + 46f)
+                else if (parry.IsCircle
+                    ? (CollisionMath.DistanceBoxCircle(new Vector2(pCenterX, pCenterY), new Vector2(46f, 46f), new Vector2(parryX, parryY), parry.ExtX) <= 0f)
+                    : (pdx < parry.ExtX + 46f && pdy < parry.ExtY + 46f))
                 {
                     // Without active dash invulnerability, a pink projectile that already
                     // overlaps or is right against the real hurtbox will hit before the

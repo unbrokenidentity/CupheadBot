@@ -292,6 +292,8 @@ namespace CupheadBot
             if (!state.InLevel || !state.Started)
                 return;
 
+            int stepOff = (s.StepSource != null && s.StepSource.EndsWith("Sub")) ? Plugin.SubstepsThisFrame : 0;
+
             // Record current prediction snapshot for future multi-horizon verification
             PredSnapshot cur = _predRing[_predHead];
             cur.Valid = true;
@@ -302,7 +304,7 @@ namespace CupheadBot
             {
                 for (int hi = 0; hi < SimAuditCount; hi++)
                 {
-                    int tOff = PredOffsets[hi];
+                    int tOff = Mathf.Min(PredOffsets[hi] + stepOff, PlaneBrain.PredictedPath.Length - 1);
                     cur.PredPos[hi] = PlaneBrain.PredictedPath.Length > tOff ? PlaneBrain.PredictedPath[tOff] : state.PlayerPos;
                     cur.PredGrounded[hi] = false;
                     cur.PredDashing[hi] = PlaneBrain.PredictedShrunk[tOff];
@@ -318,7 +320,8 @@ namespace CupheadBot
                     cur.HazardNames[k] = hz.Name;
                     for (int hi = 0; hi < SimAuditCount; hi++)
                     {
-                        int baseIdx = PredOffsets[hi] * PlaneFrameCache.HazardCount;
+                        int hazTick = Mathf.Min(PredOffsets[hi] + stepOff, PlaneManeuvers.TotalHorizon - 1);
+                        int baseIdx = hazTick * PlaneFrameCache.HazardCount;
                         BakedPlaneHazard bh = PlaneFrameCache.Hazards[baseIdx + k];
                         cur.HazardX[hi * PredHazardCap + k] = bh.CenterX;
                         cur.HazardY[hi * PredHazardCap + k] = bh.CenterY;
@@ -329,7 +332,7 @@ namespace CupheadBot
             {
                 for (int hi = 0; hi < SimAuditCount; hi++)
                 {
-                    int tOff = PredOffsets[hi];
+                    int tOff = Mathf.Min(PredOffsets[hi] + stepOff, GroundBrain.PredictedPath.Length - 1);
                     cur.PredPos[hi] = GroundBrain.PredictedPath.Length > tOff ? GroundBrain.PredictedPath[tOff] : state.PlayerPos;
                     cur.PredGrounded[hi] = GroundBrain.PredictedGrounded[tOff];
                     cur.PredDashing[hi] = GroundBrain.PredictedDashing[tOff];
@@ -345,7 +348,8 @@ namespace CupheadBot
                     cur.HazardNames[k] = hz.Name;
                     for (int hi = 0; hi < SimAuditCount; hi++)
                     {
-                        int baseIdx = PredOffsets[hi] * SimFrameCache.HazardCount;
+                        int hazTick = Mathf.Min(PredOffsets[hi] + stepOff, GroundManeuvers.TotalHorizon - 1);
+                        int baseIdx = hazTick * SimFrameCache.HazardCount;
                         BakedHazard bh = SimFrameCache.Hazards[baseIdx + k];
                         cur.HazardX[hi * PredHazardCap + k] = bh.CenterX;
                         cur.HazardY[hi * PredHazardCap + k] = bh.CenterY;
