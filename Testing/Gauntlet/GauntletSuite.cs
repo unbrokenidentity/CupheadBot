@@ -8,7 +8,7 @@ namespace CupheadBot
     internal sealed class GauntletEntry
     {
         public Levels Level;
-        public Level.Mode Mode = Level.Mode.Normal;
+        public global::Level.Mode Mode = global::Level.Mode.Normal;
         public float TimeoutSec = 180f;
 
         public bool HasPrimaryWeapon;

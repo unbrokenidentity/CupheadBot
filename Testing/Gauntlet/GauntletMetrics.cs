@@ -6,7 +6,7 @@ namespace CupheadBot
     {
         public int Index;
         public Levels Level;
-        public Level.Mode Mode;
+        public global::Level.Mode Mode;
         public string Status; // PASS, FAIL, TIMEOUT, SKIP, LOAD_ERR
         public float LevelTime;
         public float WallTimeSec;
