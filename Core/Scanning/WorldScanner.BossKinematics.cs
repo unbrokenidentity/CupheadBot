@@ -20,6 +20,10 @@ namespace CupheadBot
         // Dragon
         private static readonly FieldInfo _meteorPropsField =
             typeof(DragonLevelMeteor).GetField("properties", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo _potionPropsField =
+            typeof(DragonLevelPotion).GetField("properties", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo _potionSpeedField =
+            typeof(LevelProperties.Dragon.Potions).GetField("potionSpeed", BindingFlags.Instance | BindingFlags.Public);
 
         // Bee
         private static readonly FieldInfo _beeTriangleForwardField =
@@ -86,6 +90,7 @@ namespace CupheadBot
         static WorldScanner()
         {
             Register(typeof(DragonLevelMeteor), ExtractDragonMeteor);
+            Register(typeof(DragonLevelPotion), ExtractDragonPotion);
             Register(typeof(DragonLevelPeashot), ExtractBasicSubclass);
 
             Register(typeof(BeeLevelQueenTriangle), ExtractBeeTriangle);
@@ -224,6 +229,19 @@ namespace CupheadBot
                 entity.SineOmega = omega;
                 entity.SineSize = 300f * omega * dt;
             }
+        }
+
+        private static void ExtractDragonPotion(
+            AbstractProjectile proj, WorldState state, bool hasPrevPos, int colId, Vector2 center, float dt, ref TrackedEntity entity)
+        {
+            if (_potionPropsField == null || _potionSpeedField == null) return;
+            object props = _potionPropsField.GetValue(proj);
+            if (props == null) return;
+
+            float speed = ReadFloat(_potionSpeedField, props);
+            entity.IsExactProjectile = true;
+            entity.Velocity = (Vector2)proj.transform.right * speed;
+            entity.Acceleration = Vector2.zero;
         }
 
         private static void ExtractBasicSubclass(

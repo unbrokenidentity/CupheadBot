@@ -22,6 +22,8 @@ namespace CupheadBot
                 s.MinHazardDist,
                 state.HasSmokeDash,
                 s.MinPostDashHazardDist);
+            if (anyHard && s.FirstHitHazardId < 0)
+                utility -= 55000f;
 
             TacticalResult tactical = EvaluateTacticalConstraints(
                 state,
@@ -128,6 +130,8 @@ namespace CupheadBot
                 res.MinHazardDist,
                 state.HasSmokeDash,
                 res.MinPostDashHazardDist);
+            if (anyHard && res.FirstHitHazardId < 0)
+                survivalUtil -= 55000f;
 
             // Tier 2: hard tactical constraints (lexicographic)
             TacticalResult tactical = EvaluateTacticalConstraints(

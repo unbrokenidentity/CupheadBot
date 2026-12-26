@@ -248,7 +248,7 @@ namespace CupheadBot
                     var curPlat = world.Platforms[s.PlatIdx];
                     float dashEndX = s.Pos.x + dashDir * 300f;
                     if ((dashEndX < curPlat.Bounds.min.x - 15f || dashEndX > curPlat.Bounds.max.x + 15f) &&
-                        !HasPlatformNearX(world, dashEndX, 130f))
+                        !HasPlatformNearX(world, dashEndX, s.Pos.y, 25f))
                     {
                         pruneReason = "NoPlatLanding";
                         return false;
@@ -314,12 +314,16 @@ namespace CupheadBot
             return true;
         }
 
-        private static bool HasPlatformNearX(WorldState world, float x, float margin)
+        private static bool HasPlatformNearX(WorldState world, float x, float playerY, float margin)
         {
             for (int i = 0; i < world.Platforms.Count; i++)
             {
                 var p = world.Platforms[i];
                 float shiftX = p.Velocity.x * 0.3f;
+                float projTopY = p.Bounds.max.y + p.Velocity.y * 0.3f;
+                // Платформа выше игрока более чем на 18px при горизонтальном рывке не поймает
+                if (projTopY > playerY + 18f)
+                    continue;
                 if (x >= p.Bounds.min.x + shiftX - margin && x <= p.Bounds.max.x + shiftX + margin)
                     return true;
             }
