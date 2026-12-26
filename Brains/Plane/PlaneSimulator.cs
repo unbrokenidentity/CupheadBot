@@ -401,6 +401,17 @@ namespace CupheadBot
                     }
                     else
                     {
+                        bool isRealCollider = (state.PlaneShrunk && state.PlayerBounds.size.y < 25f) ||
+                                              (!state.PlaneShrunk && state.PlayerBounds.size.y > 1f && state.PlayerBounds.size.y < 60f);
+                        float normHalfY = isRealCollider ? 25.0f : 37.5f;
+                        float hurtboxDist = CollisionMath.DistanceBoxBox(
+                            new Vector2(pCenterX, pCenterY),
+                            new Vector2(37.5f, normHalfY),
+                            new Vector2(px, py),
+                            new Vector2(parry.ExtX, parry.ExtY));
+                        if (hurtboxDist <= 8f)
+                            continue;
+
                         s.TouchedParry = true;
                         s.ParriedRootId = parry.RootInstanceId;
                         s.ParryState = PlanePlayerParryController.ParryState.Cooldown;

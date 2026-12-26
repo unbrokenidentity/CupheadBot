@@ -73,8 +73,6 @@ namespace CupheadBot
                 hints.PreferredX = (smallBirdPos.x > -240f)
                     ? -470f
                     : Mathf.Clamp(smallBirdPos.x + 360f, -480f, 220f);
-                hints.HasPreferredY = true;
-                hints.PreferredY = Mathf.Clamp(smallBirdPos.y, -170f, 170f);
             }
         }
 

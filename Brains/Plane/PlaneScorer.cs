@@ -261,7 +261,7 @@ namespace CupheadBot
             if (res.TouchedParrySwitch && !res.AnyHit)
                 objectiveUtil += 8000f;
 
-            if (res.TouchedParry && !res.AnyHit && (BossHints.Current.PreferParries || res.MinHazardDist > 22f))
+            if (BossHints.Current.PreferParries && res.TouchedParry && !res.AnyHit && res.MinHazardDist > 12f)
                 objectiveUtil += 650f;
 
             if (ctx.SeekObjective)
