@@ -339,6 +339,8 @@ namespace CupheadBot
                         entity.IsParryable = true;
 
                     ExtractExactProjectileKinematics(proj, state, hasPrevPos, id, center, dt, ref entity);
+                    if (!hasPrevPos && !entity.IsExactProjectile && entity.Velocity.sqrMagnitude < 4f)
+                        entity.IsUnknownSpawnProj = true;
                 }
                 else
                 {

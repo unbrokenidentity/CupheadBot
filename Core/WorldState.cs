@@ -74,6 +74,7 @@ namespace CupheadBot
         public bool IsParryable;
         public bool IsParrySwitch;
         public bool IsExactProjectile;
+        public bool IsUnknownSpawnProj;
         public bool IsTarget;
         public bool IsPlatform;
         public bool CanFallThrough;
@@ -163,8 +164,11 @@ namespace CupheadBot
         public float MotorBufferedTimer;
         public bool MotorAllowInput;
         public LevelPlayerMotor.HitManager.State GroundHitState;
+        public float GroundHitTimer;
+        public int GroundHitDir;
         public float GroundForceX;
         public float AirForceX;
+        public float GroundMoveVelX;
         public bool WeaponIsShooting;
         public bool WeaponExFiring;
         public bool WeaponExAirAble;

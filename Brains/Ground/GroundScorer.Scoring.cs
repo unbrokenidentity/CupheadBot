@@ -187,6 +187,13 @@ namespace CupheadBot
                 GroundManeuvers.IsDash(rootMan) && !res.TouchedParrySwitch)
                 resourceApplied += 380f;
 
+            if (state.FloorIsDangerous && state.Grounded &&
+                GroundManeuvers.IsDash(rootMan) && !res.TouchedParrySwitch &&
+                res.EndPlatIdx != startPlatIdx)
+            {
+                resourceApplied += 240f;
+            }
+
             float standBonus = 0f;
             if (state.Grounded && !state.FloorIsDangerous && res.EndGrounded &&
                 (rootMan == GroundManeuver.Stand || rootMan == GroundManeuver.Duck))
@@ -536,6 +543,8 @@ namespace CupheadBot
                 if (res.EndOnPlatform)
                 {
                     score += 800f;
+                    if (res.MinPlatEdgeDist < 22f)
+                        score -= (22f - res.MinPlatEdgeDist) * 35f;
                     if (IsPlatformDyingCached(res.EndPlatIdx))
                         score -= 2500f;
                     if (_cachedPlatCount > 0 && state.PlayerPos.y < lowestPlatY - 15f)

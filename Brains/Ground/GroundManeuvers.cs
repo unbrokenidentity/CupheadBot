@@ -41,6 +41,12 @@ namespace CupheadBot
         public bool IsChaliceDuckDash;
         public bool ChaliceParryCooldown;
         public float ChaliceParryCooldownTimer;
+        public int ExLockTicks;
+        public float ExKnockbackVx;
+        public LevelPlayerMotor.HitManager.State HitState;
+        public float HitTimer;
+        public int HitDir;
+        public float MinPlatEdgeDist;
         public int FirstParryTick;
 
         public bool JumpBtnHeld;
@@ -98,6 +104,7 @@ namespace CupheadBot
         public float MinPostDashHazardDist;
         public float MinParrySwitchDist;
         public float MaxY;
+        public float MinPlatEdgeDist;
         public Vector2 EndPos;
 
         public int EscapeWays;

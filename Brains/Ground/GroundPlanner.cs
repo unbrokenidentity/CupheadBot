@@ -22,6 +22,8 @@ namespace CupheadBot
             public GroundManeuver Action3;
             public GroundManeuver Action4;
             public bool UsedDash;
+            public bool BrakeOnLand3;
+            public bool BrakeOnLand4;
             public ScoreRank IntermediateScore;
         }
 
@@ -183,6 +185,24 @@ namespace CupheadBot
                         if (GroundManeuvers.IsDash(man)) child.UsedDash = true;
                         child.IntermediateScore = GroundScorer.ScoreIntermediate(state, next, scoreCtx, bestSafePlatX);
                         _beamNext[candCount++] = child;
+
+                        if (step >= 3 && state.FloorIsDangerous && !parent.State.Grounded &&
+                            (man == GroundManeuver.WalkLeft || man == GroundManeuver.WalkRight ||
+                             man == GroundManeuver.JumpFullLeft || man == GroundManeuver.JumpFullRight) &&
+                            candCount < MaxCandidates)
+                        {
+                            SimState nextBrake = parent.State;
+                            GroundSimulator.SimulateStep(state, ref nextBrake, man, tickStart, stepLen, dt, null, null, null, null, true);
+                            if (nextBrake.Grounded && nextBrake.PlatIdx >= 0)
+                            {
+                                BeamNode childBrake = parent;
+                                childBrake.State = nextBrake;
+                                if (step == 3) { childBrake.Action3 = man; childBrake.BrakeOnLand3 = true; }
+                                else { childBrake.Action4 = man; childBrake.BrakeOnLand4 = true; }
+                                childBrake.IntermediateScore = GroundScorer.ScoreIntermediate(state, nextBrake, scoreCtx, bestSafePlatX);
+                                _beamNext[candCount++] = childBrake;
+                            }
+                        }
                     }
                 }
 
@@ -755,8 +775,8 @@ namespace CupheadBot
             GroundSimulator.SimulateStep(state, ref replay, node.Action0, GroundManeuvers.StepStarts[0], GroundManeuvers.StepLengths[0], dt, pathOut, groundedOut, dashOut, velYOut);
             GroundSimulator.SimulateStep(state, ref replay, node.Action1, GroundManeuvers.StepStarts[1], GroundManeuvers.StepLengths[1], dt, pathOut, groundedOut, dashOut, velYOut);
             GroundSimulator.SimulateStep(state, ref replay, node.Action2, GroundManeuvers.StepStarts[2], GroundManeuvers.StepLengths[2], dt, pathOut, groundedOut, dashOut, velYOut);
-            GroundSimulator.SimulateStep(state, ref replay, node.Action3, GroundManeuvers.StepStarts[3], GroundManeuvers.StepLengths[3], dt, pathOut, groundedOut, dashOut, velYOut);
-            GroundSimulator.SimulateStep(state, ref replay, node.Action4, GroundManeuvers.StepStarts[4], GroundManeuvers.StepLengths[4], dt, pathOut, groundedOut, dashOut, velYOut);
+            GroundSimulator.SimulateStep(state, ref replay, node.Action3, GroundManeuvers.StepStarts[3], GroundManeuvers.StepLengths[3], dt, pathOut, groundedOut, dashOut, velYOut, node.BrakeOnLand3);
+            GroundSimulator.SimulateStep(state, ref replay, node.Action4, GroundManeuvers.StepStarts[4], GroundManeuvers.StepLengths[4], dt, pathOut, groundedOut, dashOut, velYOut, node.BrakeOnLand4);
             GroundSimulator.SimulateTerminal(
                 state, ref replay, terminalPolicy,
                 GroundManeuvers.BeamHorizon, GroundManeuvers.TerminalRolloutTicks, dt, pathOut,

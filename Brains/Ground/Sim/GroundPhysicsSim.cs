@@ -45,9 +45,36 @@ namespace CupheadBot
 
         public static void StepPlatformCarry(WorldState state, ref SimState s, int tick, float dt)
         {
-            // Platform motion does not carry the player while dashing.
             if (s.Dashing || s.DashStarting)
+            {
+                if (s.Grounded)
+                {
+                    bool hasSupport = false;
+                    if (s.PlatIdx >= 0 && s.PlatIdx < SimFrameCache.PlatCount)
+                    {
+                        int frameTick = Mathf.Clamp(tick, 0, GroundManeuvers.TotalHorizon - 1);
+                        BakedPlatformFrame p = SimFrameCache.PlatFrames[frameTick * SimFrameCache.PlatCount + s.PlatIdx];
+                        if (p.Active && s.Pos.x >= p.MinX - 24.5f && s.Pos.x <= p.MaxX + 24.5f &&
+                            Mathf.Abs(s.Pos.y - p.TopY) <= 30f)
+                        {
+                            hasSupport = true;
+                        }
+                    }
+                    else if (state.HasSolidFloor && s.PlatIdx < 0)
+                    {
+                        hasSupport = true;
+                    }
+
+                    if (!hasSupport)
+                    {
+                        s.Grounded = false;
+                        s.PlatIdx = -1;
+                        if (s.JumpState == LevelPlayerMotor.JumpManager.State.Ready)
+                            s.JumpState = LevelPlayerMotor.JumpManager.State.Used;
+                    }
+                }
                 return;
+            }
 
             if (s.Grounded && s.PlatIdx >= 0 && s.PlatIdx < SimFrameCache.PlatCount)
             {
@@ -98,6 +125,10 @@ namespace CupheadBot
         {
             float vx = 0f;
             isDashInvulnThisTick = false;
+
+            if (TryStepForcedMotion(state, ref s, axisX, deltaVy, gravMult, dt, minClampX, maxClampX,
+                    out isDashInvulnThisTick, out vy, out prevPosY))
+                return;
 
             if (!s.Grounded && !s.Dashing && !s.DashStarting && s.ChaliceParryCooldown)
             {
@@ -229,6 +260,8 @@ namespace CupheadBot
                     if (s.Pos.x >= plat.MinX - 14f && s.Pos.x <= plat.MaxX + 14f &&
                         prevPosY >= top - 2f && s.Pos.y >= top - catchDepth && s.Pos.y <= top)
                     {
+                        float edgeDist = Mathf.Min(s.Pos.x - plat.MinX, plat.MaxX - s.Pos.x);
+                        if (edgeDist < s.MinPlatEdgeDist) s.MinPlatEdgeDist = edgeDist;
                         s.Pos.y = top;
                         LandReset(ref s, p);
                         return;
@@ -309,6 +342,73 @@ namespace CupheadBot
             s.FloatTimer = 0f;
             s.VelYNorm = 0f;
             s.JumpState = LevelPlayerMotor.JumpManager.State.Ready;
+        }
+
+        private static bool TryStepForcedMotion(
+            WorldState state,
+            ref SimState s,
+            float axisX,
+            float deltaVy,
+            float gravMult,
+            float dt,
+            float minClampX,
+            float maxClampX,
+            out bool isDashInvulnThisTick,
+            out float vy,
+            out float prevPosY)
+        {
+            isDashInvulnThisTick = false;
+            vy = 0f;
+            prevPosY = s.Pos.y;
+
+            if (s.ExLockTicks > 0)
+            {
+                s.ExLockTicks--;
+                s.Pos.x = Mathf.Clamp(s.Pos.x + s.ExKnockbackVx * dt, minClampX, maxClampX);
+                return true;
+            }
+
+            if (s.HitState == LevelPlayerMotor.HitManager.State.Hit)
+            {
+                s.HitTimer += dt;
+                if (s.HitTimer > 0.3f)
+                {
+                    s.HitState = LevelPlayerMotor.HitManager.State.Inactive;
+                    s.HitTimer = 0f;
+                    return false;
+                }
+
+                if (!s.Grounded)
+                    s.VelYNorm = Mathf.Clamp(s.VelYNorm + deltaVy, -10f, 1f);
+
+                float hitVx = Mathf.Lerp(300f, 0f, Mathf.Clamp01(s.HitTimer / 0.3f)) * s.HitDir;
+                vy = -MaxSpeedY * s.VelYNorm * gravMult;
+                s.Pos.x = Mathf.Clamp(s.Pos.x + hitVx * dt, minClampX, maxClampX);
+                s.Pos.y += vy * dt;
+                return true;
+            }
+
+            if (s.HitState == LevelPlayerMotor.HitManager.State.KnockedUp)
+            {
+                s.HitTimer += dt;
+                if (s.HitTimer > 0.2f)
+                {
+                    s.HitState = LevelPlayerMotor.HitManager.State.Inactive;
+                    s.HitTimer = 0f;
+                    return false;
+                }
+
+                if (!s.Grounded)
+                    s.VelYNorm = Mathf.Clamp(s.VelYNorm + deltaVy, -10f, 1f);
+
+                float vx = axisX * MoveSpeed;
+                vy = -MaxSpeedY * s.VelYNorm * gravMult;
+                s.Pos.x = Mathf.Clamp(s.Pos.x + vx * dt, minClampX, maxClampX);
+                s.Pos.y += vy * dt;
+                return true;
+            }
+
+            return false;
         }
 
         public static bool IsFallingOverDanger(WorldState state, bool grounded, float velYNorm, Vector2 pos, int tick, bool dashing = false)

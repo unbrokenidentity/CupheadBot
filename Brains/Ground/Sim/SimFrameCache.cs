@@ -422,9 +422,15 @@ namespace CupheadBot
                     }
 
                     // Cap uncertainty so long lookahead horizons don't inflate boxes into solid walls
-                    float uncertainty = haz.IsHoming
-                        ? Mathf.Min(18f * nextT, 20f)
-                        : ((haz.IsExactProjectile || haz.IsSynthetic) ? 0f : Mathf.Min(16f * nextT, 12f));
+                    float uncertainty;
+                    if (haz.IsUnknownSpawnProj)
+                        uncertainty = Mathf.Min(28f + 160f * nextT, 65f);
+                    else if (haz.IsHoming)
+                        uncertainty = Mathf.Min(18f * nextT, 20f);
+                    else if (haz.IsExactProjectile || haz.IsSynthetic)
+                        uncertainty = 0f;
+                    else
+                        uncertainty = Mathf.Min(16f * nextT, 12f);
 
                     float extraX = (haz.ExpandXMax > 0f)
                         ? Mathf.Min(haz.ExpandXMax, haz.ExpandXSpeed * Mathf.Max(0f, nextT - haz.ExpandXDelay))

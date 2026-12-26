@@ -292,6 +292,12 @@ namespace CupheadBot
                 }
             }
 
+            if (!state.MotorAllowInput)
+            {
+                jump = false;
+                dash = false;
+            }
+
             GroundCombat.DecideCombat(
                 state, man, jump, dash, noHit, fallingDanger, minHazardDist, panicSuper, dt,
                 ref axisX, ref axisY,

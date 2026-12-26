@@ -17,8 +17,16 @@ namespace CupheadBot
         public static SimState CreateInitialState(WorldState state, int startPlatIdx)
         {
             bool wasJumpHeld = GroundBrain.LastJumpOut;
+            int exLock = (!state.MotorAllowInput && state.WeaponExFiring) ? 8 : 0;
+            float exVx = (exLock > 0 && Mathf.Abs(state.GroundMoveVelX) > 10f) ? state.GroundMoveVelX : 0f;
             return new SimState
             {
+                ExLockTicks = exLock,
+                ExKnockbackVx = exVx,
+                HitState = state.GroundHitState,
+                HitTimer = state.GroundHitTimer,
+                HitDir = state.GroundHitDir,
+                MinPlatEdgeDist = 9999f,
                 Pos = state.PlayerPos,
                 VelYNorm = state.VelYNorm,
                 Grounded = state.Grounded,
@@ -73,23 +81,28 @@ namespace CupheadBot
             Vector2[] pathOut,
             bool[] groundedOut = null,
             bool[] dashOut = null,
-            float[] velYOut = null)
+            float[] velYOut = null,
+            bool brakeOnPlatLand = false)
         {
             float firstJumpPower = state.IsChalice ? GroundPhysicsSim.ChaliceFirstJumpPower : GroundPhysicsSim.JumpPower;
             float gravMult = state.GravityReversed ? -1f : 1f;
             float deltaVy = (GroundPhysicsSim.MaxSpeedY / (GroundPhysicsSim.TimeToMaxY * 60f)) * dt;
-            float minClampX = Mathf.Min(state.LevelLeft + 25f, state.PlayerPos.x);
-            float maxClampX = Mathf.Max(state.LevelRight - 25f, state.PlayerPos.x);
+            float leftBound = (state.LevelLeft != 0f || state.LevelRight != 0f) ? state.LevelLeft : state.ArenaLeft;
+            float rightBound = (state.LevelLeft != 0f || state.LevelRight != 0f) ? state.LevelRight : state.ArenaRight;
+            float minClampX = Mathf.Min(leftBound + 25f, state.PlayerPos.x);
+            float maxClampX = Mathf.Max(rightBound - 25f, state.PlayerPos.x);
 
             GroundPhysicsSim.StartDashIfRequested(state, man, ref s);
 
             bool dropThrough = man == GroundManeuver.DropPlatform;
             bool checkSwitchDist = state.PitY <= -90000f || s.Pos.y > state.PitY;
             bool hasAnySwitchTarget = SimFrameCache.HasActiveSwitch || BossHints.Current.HasPendingParrySwitch;
+            bool landedBrake = false;
 
             for (int localT = 0; localT < numTicks; localT++)
             {
                 int t = startTick + localT;
+                bool wasGrounded = s.Grounded;
 
                 GroundPhysicsSim.StepPlatformCarry(state, ref s, t, dt);
 
@@ -98,6 +111,7 @@ namespace CupheadBot
                 bool pressJump = false;
                 bool holdJump = false;
                 GroundManeuvers.GetStepTickInputs(man, localT, ref axisX, ref wantDuck, ref pressJump, ref holdJump);
+                if (landedBrake) axisX = 0f;
                 s.WantDuck = wantDuck;
 
                 // Track whether Jump is actively held or released in air so parry timing matches real input
@@ -114,6 +128,8 @@ namespace CupheadBot
 
                 float nextT = (t + 1) * dt;
                 GroundPhysicsSim.ResolveFloorAndPlatforms(state, ref s, prevPosY, vy, nextT, dropThrough && localT < 10, t);
+                if (brakeOnPlatLand && !wasGrounded && s.Grounded && s.PlatIdx >= 0)
+                    landedBrake = true;
 
                 if (jumpPressedThisTick)
                 {
@@ -246,8 +262,10 @@ namespace CupheadBot
             float firstJumpPower = state.IsChalice ? GroundPhysicsSim.ChaliceFirstJumpPower : GroundPhysicsSim.JumpPower;
             float gravMult = state.GravityReversed ? -1f : 1f;
             float deltaVy = (GroundPhysicsSim.MaxSpeedY / (GroundPhysicsSim.TimeToMaxY * 60f)) * dt;
-            float minClampX = Mathf.Min(state.LevelLeft + 25f, state.PlayerPos.x);
-            float maxClampX = Mathf.Max(state.LevelRight - 25f, state.PlayerPos.x);
+            float leftBound = (state.LevelLeft != 0f || state.LevelRight != 0f) ? state.LevelLeft : state.ArenaLeft;
+            float rightBound = (state.LevelLeft != 0f || state.LevelRight != 0f) ? state.LevelRight : state.ArenaRight;
+            float minClampX = Mathf.Min(leftBound + 25f, state.PlayerPos.x);
+            float maxClampX = Mathf.Max(rightBound - 25f, state.PlayerPos.x);
 
             float axisX = policy == PolicyEscapeLeft ? -1f : (policy == PolicyEscapeRight ? 1f : 0f);
             bool checkSwitchDist = state.PitY <= -90000f || s.Pos.y > state.PitY;
@@ -459,6 +477,7 @@ namespace CupheadBot
                 MinPostDashHazardDist = s.MinPostDashHazardDist,
                 MinParrySwitchDist = s.MinParrySwitchDist,
                 MaxY = s.MaxY,
+                MinPlatEdgeDist = s.MinPlatEdgeDist,
                 EndPos = s.Pos,
                 FirstParryTick = s.FirstParryTick,
                 PlannedParryOnTick0 = s.FirstParryTick <= 1,

@@ -254,6 +254,9 @@ namespace CupheadBot
             state.WeaponExAirAble = true;
             state.GroundForceX = 0f;
             state.AirForceX = 0f;
+            state.GroundMoveVelX = 0f;
+            state.GroundHitTimer = 0f;
+            state.GroundHitDir = 0;
             state.PlaneDamageStun = false;
             state.ColliderStateName = "None";
             state.ParryControllerStateName = "None";
@@ -282,6 +285,8 @@ namespace CupheadBot
 
                 var hm = _hitMgrField?.GetValue(m) as LevelPlayerMotor.HitManager;
                 state.GroundHitState = hm != null ? hm.state : LevelPlayerMotor.HitManager.State.Inactive;
+                state.GroundHitTimer = hm != null ? hm.timer : 0f;
+                state.GroundHitDir = hm != null ? hm.direction : 0;
 
                 var vm = _velMgrField?.GetValue(m) as LevelPlayerMotor.VelocityManager;
                 if (vm != null)
@@ -289,6 +294,7 @@ namespace CupheadBot
                     state.VelYNorm = vm.y;
                     state.GroundForceX = vm.GroundForce;
                     state.AirForceX = vm.AirForce;
+                    state.GroundMoveVelX = vm.move;
                 }
 
                 var jm = _jmpMgrField?.GetValue(m) as LevelPlayerMotor.JumpManager;

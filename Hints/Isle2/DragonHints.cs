@@ -124,6 +124,14 @@ namespace CupheadBot
 
                 if (hz.Name != "Torch") continue;
 
+                if (hz.Bounds.size.y < 100f)
+                {
+                    Vector3 bCenter = hz.Bounds.center;
+                    Vector3 bSize = hz.Bounds.size;
+                    bSize.y = 100f;
+                    hz.Bounds = new Bounds(bCenter, bSize);
+                }
+
                 // The middle head flamethrower grows from a small box to a near-arena-wide beam
                 // in ~0.15s while its transform stays put. Model its predicted width growth so
                 // the planner starts escaping before the full beam covers the arena.
