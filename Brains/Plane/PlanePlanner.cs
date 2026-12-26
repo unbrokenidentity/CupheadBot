@@ -330,6 +330,17 @@ namespace CupheadBot
             return winner.RootIdx;
         }
 
+        public static int GetCachedIdxForOffset(int tickOffset)
+        {
+            if (!_prevPlanValid) return 0;
+            for (int s = 0; s < NumSteps; s++)
+            {
+                if (tickOffset < PlaneManeuvers.StepStarts[s] + PlaneManeuvers.StepLengths[s])
+                    return _prevActions[s];
+            }
+            return _prevActions[NumSteps - 1];
+        }
+
         private static float WarmStartBonus(in PlaneSimResult res, in BeamNode node)
         {
             if (!_prevPlanValid || res.AnyHit)

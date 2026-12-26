@@ -215,7 +215,16 @@ namespace CupheadBot
                 int lastTick = GroundManeuvers.TotalHorizon - 1;
                 bool endFalling = GroundPhysicsSim.IsFallingOverDanger(
                     state, s.Grounded, s.VelYNorm, s.Pos, lastTick, s.Dashing || s.DashStarting);
-                bool canRecover = s.CanAirDash || (state.IsChalice && !s.DoubleJumped);
+                bool canRecover;
+                if (state.FloorIsDangerous && SimFrameCache.PlatCount > 0)
+                {
+                    bool canDashToPlat = s.CanAirDash && HasCatchablePlatform(state, s.Pos, lastTick);
+                    canRecover = canDashToPlat || (state.IsChalice && !s.DoubleJumped);
+                }
+                else
+                {
+                    canRecover = s.CanAirDash || (state.IsChalice && !s.DoubleJumped);
+                }
                 bool alive = s.FirstHitTick >= 999 && !(endFalling && !canRecover);
                 if (alive) escapeWays++;
 
@@ -394,6 +403,23 @@ namespace CupheadBot
                 }
             }
 
+            return false;
+        }
+
+        private static bool HasCatchablePlatform(WorldState state, Vector2 pos, int tick)
+        {
+            if (SimFrameCache.PlatCount == 0) return false;
+            int baseIdx = Mathf.Clamp(tick, 0, GroundManeuvers.TotalHorizon - 1) * SimFrameCache.PlatCount;
+            for (int p = 0; p < SimFrameCache.PlatCount; p++)
+            {
+                BakedPlatformFrame plat = SimFrameCache.PlatFrames[baseIdx + p];
+                if (!plat.Active) continue;
+                if (plat.TopY <= pos.y + 20f &&
+                    pos.x >= plat.MinX - 340f && pos.x <= plat.MaxX + 340f)
+                {
+                    return true;
+                }
+            }
             return false;
         }
 

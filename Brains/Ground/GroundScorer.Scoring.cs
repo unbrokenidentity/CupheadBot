@@ -115,7 +115,9 @@ namespace CupheadBot
             bool anySoft = res.AnySoftHit;
             bool anyHit = res.AnyHit;
             bool terminalChecked = includeTerminal && res.TerminalChecked;
-            bool canRecoverFall = res.EndCanAirDash ||
+            bool belowAllPlats = state.FloorIsDangerous && _cachedPlatCount > 0 &&
+                                 res.EndPos.y < lowestPlatY - 20f;
+            bool canRecoverFall = (!belowAllPlats && res.EndCanAirDash) ||
                                   (state.IsChalice && !res.EndDoubleJumped) ||
                                   (terminalChecked && res.EscapeWays > 0);
             bool fatalFall = res.EndFallingOverDanger && !canRecoverFall;
@@ -315,7 +317,9 @@ namespace CupheadBot
 
             if (endFallingOverDanger)
             {
-                bool canRecover = endCanAirDash || (state.IsChalice && !endDoubleJumped);
+                bool belowAllPlats = state.FloorIsDangerous && _cachedPlatCount > 0 &&
+                                     pos.y < ctx.LowestPlatY - 20f;
+                bool canRecover = (!belowAllPlats && endCanAirDash) || (state.IsChalice && !endDoubleJumped);
                 if (!canRecover && enforceHardBounds)
                     constraintRank = 0;
             }

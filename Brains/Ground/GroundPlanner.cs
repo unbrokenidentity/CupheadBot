@@ -449,6 +449,17 @@ namespace CupheadBot
             return winner.RootAction;
         }
 
+        public static GroundManeuver GetCachedActionForOffset(int tickOffset)
+        {
+            if (!_prevPlanValid) return GroundManeuver.Stand;
+            for (int s = 0; s < NumSteps; s++)
+            {
+                if (tickOffset < GroundManeuvers.StepStarts[s] + GroundManeuvers.StepLengths[s])
+                    return _prevActions[s];
+            }
+            return _prevActions[NumSteps - 1];
+        }
+
         private static float WarmStartBonus(int idx, in SimResult res, in BeamNode node)
         {
             if (!_prevPlanValid || res.AnyHit)

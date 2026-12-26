@@ -19,6 +19,7 @@ namespace CupheadBot
             public float IdealCenterX;
             public bool IsSpreadWeapon;
             public bool IsHomingWeapon;
+            public float LowestPlatY;
         }
 
         private static bool[] _platDying = new bool[32];
@@ -119,7 +120,8 @@ namespace CupheadBot
                 NearestTargetPos = nearestTargetPos,
                 IdealCenterX = idealCenterX,
                 IsSpreadWeapon = isSpreadWeapon,
-                IsHomingWeapon = isHomingWeapon
+                IsHomingWeapon = isHomingWeapon,
+                LowestPlatY = lowestPlatY
             };
         }
 

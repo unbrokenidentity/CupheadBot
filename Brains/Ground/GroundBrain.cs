@@ -28,6 +28,7 @@ namespace CupheadBot
         public static float LastRawAxisX, LastRawAxisY;
 
         private static GroundManeuver _lastManeuver = GroundManeuver.Stand;
+        private static SimResult _lastBestResult;
         private static bool _wasJumpPressed = false;
         private static bool _wasDashPressed = false;
         private static bool _wasSuperPressed = false;
@@ -67,6 +68,7 @@ namespace CupheadBot
             _lastManeuver = chosen;
             LastAction = chosen.ToString();
             LastScore = bestScore;
+            _lastBestResult = bestResult;
             LastAnyGroundSafe = anyGroundSafe;
 
             bool panicSuper = bestResult.AnyHit && bestResult.FirstHitTick <= 10 &&
@@ -83,6 +85,30 @@ namespace CupheadBot
                 bestResult.EndFallingOverDanger,
                 bestResult.MinHazardDist,
                 panicSuper);
+        }
+
+        public static void StepCached(WorldState state, int tickOffset)
+        {
+            float dt = Mathf.Max(CupheadTime.FixedDelta, 0.008f);
+            GroundManeuver chosen = GroundPlanner.GetCachedActionForOffset(tickOffset);
+            if (state.Dashing && chosen != GroundManeuver.Stand &&
+                chosen != GroundManeuver.WalkLeft && chosen != GroundManeuver.WalkRight)
+            {
+                chosen = GroundManeuver.Stand;
+            }
+
+            _lastManeuver = chosen;
+            LastAction = chosen.ToString() + "*";
+
+            ApplyControls(
+                state,
+                chosen,
+                dt,
+                !_lastBestResult.AnyHit,
+                tickOffset <= 1 && _lastBestResult.PlannedParryOnTick0,
+                _lastBestResult.EndFallingOverDanger,
+                _lastBestResult.MinHazardDist,
+                false);
         }
 
         private static bool IsGroundPanicSuperArt(Super super)

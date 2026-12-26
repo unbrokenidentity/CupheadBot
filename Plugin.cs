@@ -12,6 +12,8 @@ namespace CupheadBot
         private static Plugin _instance;
         private readonly WorldState _state = new WorldState();
         private float _lastStepFixedTime = -1f;
+        private int _lastPlanFrameCount = -1;
+        private int _substepsThisFrame = 0;
 
         public static float LastScanMs = 0f;
         public static float LastPlanMs = 0f;
@@ -60,6 +62,41 @@ namespace CupheadBot
             _instance._lastStepFixedTime = Time.fixedTime;
 
             long startTs = Stopwatch.GetTimestamp();
+            bool canReuseFramePlan = BotInput.IsControlling() &&
+                                     Time.frameCount == _instance._lastPlanFrameCount;
+
+            if (canReuseFramePlan)
+            {
+                _instance._substepsThisFrame++;
+                PlayerScanner.ScanArenaAndPlayer(_instance._state, out _);
+                long reuseScanEndTs = Stopwatch.GetTimestamp();
+                long reusePlanStartTs = reuseScanEndTs;
+
+                if (_instance._state.Mode == PlayerMode.Plane)
+                {
+                    PlaneBrain.StepCached(_instance._state, _instance._substepsThisFrame);
+                    BotInput.StepFixedUpdate();
+                    FlightRecorder.Record(_instance._state,
+                        PlaneBrain.LastRawAxisX, PlaneBrain.LastRawAxisY,
+                        PlaneBrain.LastShootOut, PlaneBrain.LastParryOut, PlaneBrain.LastShrinkOut,
+                        false, PlaneBrain.LastSuperOut, PlaneBrain.LastSwitchOut, source + "Sub");
+                }
+                else
+                {
+                    GroundBrain.StepCached(_instance._state, _instance._substepsThisFrame);
+                    BotInput.StepFixedUpdate();
+                    FlightRecorder.Record(_instance._state,
+                        GroundBrain.LastRawAxisX, GroundBrain.LastRawAxisY,
+                        GroundBrain.LastShootOut, GroundBrain.LastJumpOut, GroundBrain.LastDashOut,
+                        GroundBrain.LastLockOut, GroundBrain.LastSuperOut, GroundBrain.LastSwitchOut, source + "Sub");
+                }
+                LastScanMs = ElapsedMs(startTs, reuseScanEndTs);
+                LastPlanMs = ElapsedMs(reusePlanStartTs, Stopwatch.GetTimestamp());
+                LastTotalMs = ElapsedMs(startTs, Stopwatch.GetTimestamp());
+                return;
+            }
+
+            _instance._substepsThisFrame = 0;
             WorldScanner.Scan(_instance._state);
             long scanEndTs = Stopwatch.GetTimestamp();
             float scanMs = ElapsedMs(startTs, scanEndTs);
@@ -75,6 +112,7 @@ namespace CupheadBot
                 return;
             }
 
+            _instance._lastPlanFrameCount = Time.frameCount;
             long planStartTs = Stopwatch.GetTimestamp();
             if (_instance._state.Mode == PlayerMode.Plane)
             {

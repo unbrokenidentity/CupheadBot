@@ -24,6 +24,7 @@ namespace CupheadBot
         public static float LastRawAxisX, LastRawAxisY;
 
         private static int _lastIdx = 0;
+        private static PlaneSimResult _lastBestResult;
         private static bool _wasParryPressed = false;
         private static bool _wasShrinkPressed = false;
         private static bool _wasStoneMashPressed = false;
@@ -51,7 +52,26 @@ namespace CupheadBot
             PlaneManeuver chosen = PlaneManeuvers.All[winnerIdx];
             LastAction = chosen.Label;
             LastScore = bestScore;
+            _lastBestResult = bestResult;
 
+            ApplyControls(state, chosen, in bestResult);
+        }
+
+        public static void StepCached(WorldState state, int tickOffset)
+        {
+            int cachedIdx = PlanePlanner.GetCachedIdxForOffset(tickOffset);
+            if (cachedIdx < 0 || cachedIdx >= PlaneManeuvers.All.Length)
+                cachedIdx = 0;
+
+            PlaneManeuver chosen = PlaneManeuvers.All[cachedIdx];
+            _lastIdx = cachedIdx;
+            LastAction = chosen.Label + "*";
+
+            ApplyControls(state, chosen, in _lastBestResult);
+        }
+
+        private static void ApplyControls(WorldState state, PlaneManeuver chosen, in PlaneSimResult bestResult)
+        {
             bool bestSafe = !bestResult.AnyHit;
             float bestMinDist = bestResult.MinHazardDist;
             bool panicSuper = bestResult.AnyHit && bestResult.FirstHitTick <= 10 &&

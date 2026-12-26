@@ -99,9 +99,8 @@ namespace CupheadBot
                     hints.PreferredX = 140f;
 
                     bool torchThreat = TryGetTorchTiming(out float torchDelay, out float torchY, out _);
-                    if (torchThreat && torchDelay <= 0.72f && state.PlayerPos.y < torchY - 25f)
+                    if (torchThreat && torchDelay <= 0.42f && state.PlayerPos.y < torchY - 25f)
                     {
-                        // Не прыгать вверх через линию огнемёта, когда он уже заряжается
                         hints.PreferLowPlatforms = true;
                     }
                     else if (state.PlayerPos.y < -120f || state.PlayerPos.y > 0f)
@@ -120,14 +119,13 @@ namespace CupheadBot
                 return;
             }
 
-            // Если реальный коллайдер Torch уже включён — синтетика не нужна
             if (_torchCollider != null && _torchCollider.enabled && _torchCollider.gameObject.activeInHierarchy)
                 return;
 
             if (!TryGetTorchTiming(out float activeDelay, out float torchY, out float torchHeight))
                 return;
 
-            if (activeDelay > 0.72f)
+            if (activeDelay > 0.42f)
                 return;
 
             float leftX = -125f;
@@ -155,7 +153,7 @@ namespace CupheadBot
         private bool TryGetTorchTiming(out float activeDelay, out float centerY, out float height)
         {
             activeDelay = 99f;
-            centerY = 20f;
+            centerY = 22f;
             height = 104f;
 
             if (_leftDragon == null || _leftDragon.animator == null)
@@ -185,20 +183,22 @@ namespace CupheadBot
             }
 
             int counter = (_leftCounterField != null) ? (int)_leftCounterField.GetValue(_leftDragon) : 0;
-            const float animDt = 0.041666668f;
+            float loopLen = info4.length > 0.01f ? info4.length : 0.20f;
+            float fracRem = 1f - (info4.normalizedTime % 1f);
 
             if (isCont)
                 activeDelay = 0f;
             else if (isWarn1)
-                activeDelay = Mathf.Max(0f, (warnDur1 - counter) * animDt);
+                activeDelay = Mathf.Max(0f, (Mathf.Max(0, warnDur1 - counter) + fracRem) * loopLen);
             else if (isWarn2)
-                activeDelay = Mathf.Max(0f, (warnDur2 - counter) * animDt);
+                activeDelay = Mathf.Max(0f, (Mathf.Max(0, warnDur2 - counter) + fracRem) * loopLen);
             else
-                activeDelay = Mathf.Clamp(warnDur1 * animDt + 0.15f, 0.25f, 0.65f);
+                activeDelay = Mathf.Max(0.40f, warnDur1 * loopLen + 0.15f);
 
             if (_torchCollider != null)
             {
-                centerY = _torchCollider.transform.TransformPoint(_torchCollider.offset).y;
+                float colY = _torchCollider.transform.TransformPoint(_torchCollider.offset).y;
+                centerY = Mathf.Clamp(colY, 15f, 28f);
                 height = Mathf.Max(95f, Mathf.Abs(_torchCollider.size.y * _torchCollider.transform.lossyScale.y) + 8f);
             }
             else if (_leftMiddleHeadField != null)
@@ -238,7 +238,6 @@ namespace CupheadBot
                     }
                     else if (foundFm && wantsJump)
                     {
-                        // Присел перед прыжком (Crouch_Start / Crouch_Loop)
                         hz.Velocity = Vector2.zero;
                         hz.Acceleration = Vector2.zero;
                         hz.MaxVelPredictT = 0.08f;
