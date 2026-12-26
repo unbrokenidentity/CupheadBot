@@ -55,6 +55,8 @@ namespace CupheadBot
                 FirstHitHazardName = null,
                 FirstHitSimPos = Vector2.zero,
                 FirstHitHazPos = Vector2.zero,
+                FirstRealHitTick = 999,
+                FirstHitDist = 0f,
                 HitCount = 0,
                 FirstHardHitTick = 999,
                 HardHitCount = 0,
@@ -202,6 +204,8 @@ namespace CupheadBot
             {
                 SimState s = beamEndState;
                 s.FirstHitTick = 999;
+                s.FirstRealHitTick = 999;
+                s.FirstHitDist = 0f;
                 s.HitCount = 0;
                 s.FirstHardHitTick = 999;
                 s.HardHitCount = 0;
@@ -494,6 +498,8 @@ namespace CupheadBot
                 FirstHitHazardName = s.FirstHitHazardName,
                 FirstHitSimPos = s.FirstHitSimPos,
                 FirstHitHazPos = s.FirstHitHazPos,
+                FirstRealHitTick = s.FirstRealHitTick,
+                FirstHitDist = s.FirstHitDist,
                 HitCount = s.HitCount,
                 FirstHardHitTick = s.FirstHardHitTick,
                 HardHitCount = s.HardHitCount,

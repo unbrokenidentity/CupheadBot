@@ -285,6 +285,7 @@ namespace CupheadBot
                     s.FirstHitSimPos = s.Pos;
                     s.FirstHitHazPos = s.Pos;
                 }
+                if (tick < s.FirstRealHitTick) s.FirstRealHitTick = tick;
                 if (tick < s.FirstHardHitTick) s.FirstHardHitTick = tick;
                 s.HitCount += 5;
                 s.HardHitCount += 5;
@@ -301,6 +302,7 @@ namespace CupheadBot
                     s.FirstHitSimPos = s.Pos;
                     s.FirstHitHazPos = s.Pos;
                 }
+                if (tick < s.FirstRealHitTick) s.FirstRealHitTick = tick;
                 if (tick < s.FirstHardHitTick) s.FirstHardHitTick = tick;
                 s.HitCount += 5;
                 s.HardHitCount += 5;

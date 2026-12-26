@@ -21,8 +21,10 @@ namespace CupheadBot
                 s.HitCount,
                 s.MinHazardDist,
                 state.HasSmokeDash,
-                s.MinPostDashHazardDist);
-            if (anyHard && s.FirstHitHazardId < 0)
+                s.MinPostDashHazardDist,
+                s.FirstRealHitTick,
+                s.FirstHitDist);
+            if (anyHard && (s.FirstHitHazardId == -1 || s.FirstHitHazardId == -2))
                 utility -= 55000f;
 
             TacticalResult tactical = EvaluateTacticalConstraints(
@@ -131,8 +133,10 @@ namespace CupheadBot
                 res.HitCount,
                 res.MinHazardDist,
                 state.HasSmokeDash,
-                res.MinPostDashHazardDist);
-            if (anyHard && res.FirstHitHazardId < 0)
+                res.MinPostDashHazardDist,
+                res.FirstRealHitTick,
+                res.FirstHitDist);
+            if (anyHard && (res.FirstHitHazardId == -1 || res.FirstHitHazardId == -2))
                 survivalUtil -= 55000f;
 
             // Tier 2: hard tactical constraints (lexicographic)
@@ -262,12 +266,22 @@ namespace CupheadBot
             int hitCount,
             float minHazardDist,
             bool hasSmokeDash,
-            float minPostDashHazardDist)
+            float minPostDashHazardDist,
+            int firstRealHitTick,
+            float firstHitDist)
         {
             float utility = 0f;
 
             if (anyHard)
-                utility += firstHitTick * 2000f - hitCount * 200f;
+            {
+                int effectiveRealTick = (firstRealHitTick >= 999)
+                    ? (GroundManeuvers.BeamHorizon + 1)
+                    : firstRealHitTick;
+                utility += effectiveRealTick * 2000f
+                         + firstHitTick * 250f
+                         + Mathf.Clamp(firstHitDist, -60f, 40f) * 40f
+                         - hitCount * 10f;
+            }
             else if (anySoft)
                 utility += firstHitTick * 600f;
 

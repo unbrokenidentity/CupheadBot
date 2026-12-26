@@ -265,6 +265,15 @@ namespace CupheadBot
 
                 if (dist <= 0f)
                 {
+                    float pRealHalfX = pHalfX - SafetyPad;
+                    float pRealHalfY = pHalfY - SafetyPad;
+                    float realGapX = dxAbs - (pRealHalfX + bh.BoundHalfX);
+                    float realGapY = dyAbs - (pRealHalfY + bh.BoundHalfY);
+                    float realDist = ComputeBakedDistance(in bh, pCenterX, pCenterY, pRealHalfX, pRealHalfY, dxAbs, dyAbs, realGapX, realGapY);
+
+                    if (realDist <= 0f && t < s.FirstRealHitTick)
+                        s.FirstRealHitTick = t;
+
                     if (smokeInvuln)
                     {
                         if (bh.SmokeWide) s.SmokeDashedThroughWide = true;
@@ -281,6 +290,11 @@ namespace CupheadBot
                             s.FirstHitHazardName = bh.Name;
                             s.FirstHitSimPos = new Vector2(pCenterX, pCenterY);
                             s.FirstHitHazPos = new Vector2(bh.CenterX, bh.CenterY);
+                            s.FirstHitDist = realDist;
+                        }
+                        else if (t == s.FirstHitTick && realDist < s.FirstHitDist)
+                        {
+                            s.FirstHitDist = realDist;
                         }
                         s.HitCount++;
                         if (isHard)

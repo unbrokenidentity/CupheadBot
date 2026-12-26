@@ -60,6 +60,8 @@ namespace CupheadBot
         public string FirstHitHazardName;
         public Vector2 FirstHitSimPos;
         public Vector2 FirstHitHazPos;
+        public int FirstRealHitTick;
+        public float FirstHitDist;
         public int HitCount;
         public int FirstHardHitTick;
         public int HardHitCount;
@@ -95,6 +97,8 @@ namespace CupheadBot
         public string FirstHitHazardName;
         public Vector2 FirstHitSimPos;
         public Vector2 FirstHitHazPos;
+        public int FirstRealHitTick;
+        public float FirstHitDist;
         public int HitCount;
         public int FirstHardHitTick;
         public int HardHitCount;
