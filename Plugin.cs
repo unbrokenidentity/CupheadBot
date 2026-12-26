@@ -1,8 +1,11 @@
 ﻿using System.Diagnostics;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using BepInEx;
 using HarmonyLib;
 using UnityEngine;
+
+[assembly: InternalsVisibleTo("CupheadBot.Tests")]
 
 namespace CupheadBot
 {

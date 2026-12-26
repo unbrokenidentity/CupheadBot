@@ -157,6 +157,12 @@ namespace CupheadBot
                     s.PostDashTicksRemaining = state.HasSmokeDash ? 16 : 8;
                     vx = 0f;
                     s.VelYNorm = s.Grounded ? 0f : Mathf.Clamp(deltaVy, -10f, 1f);
+                    if (s.Grounded)
+                    {
+                        s.CanAirDash = true;
+                        s.ChaliceParryCooldown = false;
+                        s.ChaliceParryCooldownTimer = 0f;
+                    }
                 }
                 else
                 {
@@ -305,7 +311,7 @@ namespace CupheadBot
                 (!state.FloorIsDangerous ||
                  (!BossHints.Current.FloorTouchIsHazard && state.Platforms.Count > 0 && (state.PitY <= -90000f || state.ArenaGround > state.PitY + 20f)));
 
-            if (canLandOnSolidFloor && vy <= 0f)
+            if (!s.Grounded && canLandOnSolidFloor && vy <= 0f)
             {
                 if (SimFrameCache.GroundCount > 0)
                 {

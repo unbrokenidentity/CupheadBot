@@ -64,6 +64,7 @@ namespace CupheadBot
         // Platform lifetime timing (seconds)
         public float PlatformMaxTime;
         public float PlatformDyingAtTime;
+        public bool PlatformDying;
 
         // Smooth root-driven hazard prediction (avoids 24fps collider animation jitter)
         public bool HasSmoothRoot;

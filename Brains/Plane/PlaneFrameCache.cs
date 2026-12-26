@@ -19,6 +19,7 @@ namespace CupheadBot
         public byte Shape; // 0 = Box, 1 = Circle, 2 = OBB
         public bool IsPredictable;
         public bool IsHardHazard;
+        public bool IsParryable;
         public short ActiveFromTick;
         public short ActiveUntilTick;
     }
@@ -286,6 +287,7 @@ namespace CupheadBot
                         Shape = shape,
                         IsPredictable = isPredictable,
                         IsHardHazard = haz.IsExactProjectile || haz.IsSynthetic,
+                        IsParryable = haz.IsParryable,
                         ActiveFromTick = activeFromTick,
                         ActiveUntilTick = activeUntilTick
                     };

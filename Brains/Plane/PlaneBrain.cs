@@ -35,9 +35,33 @@ namespace CupheadBot
                 AltPaths[i] = new Vector2[PlaneManeuvers.TotalHorizon];
         }
 
+        public static void ResetState()
+        {
+            _lastIdx = 0;
+            _lastBestResult = default(PlaneSimResult);
+            _wasParryPressed = false;
+            _wasShrinkPressed = false;
+            _wasStoneMashPressed = false;
+            LastAction = "None";
+            LastPlanSequence = "";
+            LastScore = 0f;
+            LastCandidateCount = 0;
+            LastRootStatusCount = 0;
+            AltPathCount = 0;
+            LastParryOut = LastShrinkOut = LastSuperOut = LastShootOut = LastSwitchOut = false;
+            LastRawAxisX = LastRawAxisY = 0f;
+            PlanePlanner.ResetState();
+            PlaneCombat.ResetState();
+        }
+
         public static void Decide(WorldState state)
         {
-            float dt = Mathf.Max(CupheadTime.FixedDelta, 0.008f);
+            Decide(state, CupheadTime.FixedDelta);
+        }
+
+        public static void Decide(WorldState state, float dt)
+        {
+            dt = Mathf.Max(dt, 0.008f);
 
             int winnerIdx = PlanePlanner.Plan(
                 state,

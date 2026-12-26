@@ -7,6 +7,12 @@ namespace CupheadBot
         private static int _switchCooldown = 0;
         private static bool _wasSwitchPressed = false;
 
+        public static void ResetState()
+        {
+            _switchCooldown = 0;
+            _wasSwitchPressed = false;
+        }
+
         public static void DecideCombat(
             WorldState state,
             bool wantShrink,

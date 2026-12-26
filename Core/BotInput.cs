@@ -40,6 +40,14 @@ namespace CupheadBot
             Array.Clear(_desiredButtons, 0, _desiredButtons.Length);
         }
 
+        public static void ResetState()
+        {
+            Enabled = false;
+            ClearAll();
+            Array.Clear(_currentButtons, 0, _currentButtons.Length);
+            Array.Clear(_prevButtons, 0, _prevButtons.Length);
+        }
+
         public static void StepFixedUpdate()
         {
             for (int i = 0; i < _currentButtons.Length; i++)

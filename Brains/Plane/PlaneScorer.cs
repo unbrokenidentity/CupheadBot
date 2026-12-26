@@ -95,7 +95,12 @@ namespace CupheadBot
                 bool dnBad = BossHints.Current.IsYInAvoidPlane(dnY + 20f);
                 if (!upBad && dnBad) idealY = upY;
                 else if (!dnBad && upBad) idealY = dnY;
-                else if (!upBad && !dnBad) idealY = (Mathf.Abs(upY - state.PlayerPos.y) <= Mathf.Abs(dnY - state.PlayerPos.y)) ? upY : dnY;
+                else if (!upBad && !dnBad)
+                {
+                    float upPen = CountHazardsNearLane(state, upY + 20f) * 250f + Mathf.Abs(upY - state.PlayerPos.y);
+                    float dnPen = CountHazardsNearLane(state, dnY + 20f) * 250f + Mathf.Abs(dnY - state.PlayerPos.y);
+                    idealY = (upPen <= dnPen) ? upY : dnY;
+                }
             }
 
             return new ScoringContext
@@ -248,7 +253,7 @@ namespace CupheadBot
             if (res.TouchedParrySwitch && !res.AnyHit)
                 objectiveUtil += 8000f;
 
-            if (res.TouchedParry && !res.AnyHit && res.MinHazardDist > 22f)
+            if (res.TouchedParry && !res.AnyHit && (BossHints.Current.PreferParries || res.MinHazardDist > 22f))
                 objectiveUtil += 650f;
 
             if (ctx.SeekObjective)
@@ -266,10 +271,10 @@ namespace CupheadBot
                 if (res.MinHazardDist > 70f)
                 {
                     float margin = Mathf.Clamp(res.MinHazardDist - 70f, 0f, 200f);
-                    if (alreadyShrunk)
-                        resourceCost += margin * 0.1f;       // stay shrunk through short lulls; no forced unshrink cycle
-                    else
-                        resourceCost += 40f + margin * 0.5f; // starting shrink with no threat is wasteful
+                if (alreadyShrunk)
+                    resourceCost += (state.HasSmokeDash && res.MinHazardDist > 120f) ? (60f + margin * 0.25f) : (margin * 0.1f);
+                else
+                    resourceCost += 40f + margin * 0.5f;
                 }
                 else if (!alreadyShrunk)
                 {
@@ -455,6 +460,18 @@ namespace CupheadBot
                 ConstraintRank = constraintRank,
                 Utility = score
             };
+        }
+
+        private static int CountHazardsNearLane(WorldState state, float laneCenterY)
+        {
+            int count = 0;
+            for (int i = 0; i < state.Hazards.Count; i++)
+            {
+                Bounds b = state.Hazards[i].Bounds;
+                if (Mathf.Abs(b.center.y - laneCenterY) <= b.extents.y + 75f)
+                    count++;
+            }
+            return count;
         }
     }
 }

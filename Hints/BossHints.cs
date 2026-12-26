@@ -208,10 +208,24 @@ namespace CupheadBot
 
         public static bool IsPlatformDying(WorldState state, int platIdx)
         {
-            if (platIdx < 0 || platIdx >= state.Platforms.Count || _activeModule == null)
+            if (platIdx < 0 || platIdx >= state.Platforms.Count)
+                return false;
+            if (state.Platforms[platIdx].PlatformDying)
+                return true;
+            if (_activeModule == null)
                 return false;
 
             return _activeModule.IsPlatformDying(state, state.Platforms[platIdx]);
+        }
+
+        public static void ResetState()
+        {
+            Current = default(TacticalHints);
+            _cachedLevel = null;
+            _activeModule = null;
+            _refreshCooldown = 0;
+            _reflectionWarnings.Clear();
+            ClearAllRefs();
         }
 
         private static void ClearAllRefs()

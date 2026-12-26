@@ -166,7 +166,8 @@ namespace CupheadBot
             // Tier 4: context-aware resource costs
             float resourceCost = 0f;
             if (GroundManeuvers.IsJump(rootMan) &&
-                state.JumpState != LevelPlayerMotor.JumpManager.State.Hold)
+                state.JumpState != LevelPlayerMotor.JumpManager.State.Hold &&
+                !res.TouchedParrySwitch)
             {
                 resourceCost += 55f;
             }
@@ -526,7 +527,7 @@ namespace CupheadBot
             float score = 0f;
 
             if (res.TouchedParrySwitch && !res.AnyHit)
-                score += 12000f;
+                score += 12000f + (GroundManeuvers.BeamHorizon - Mathf.Min(res.FirstParryTick, GroundManeuvers.BeamHorizon)) * 6f;
 
             float minWallDist = Mathf.Min(res.EndPos.x - state.ArenaLeft, state.ArenaRight - res.EndPos.x);
             if ((state.IsChessBoss || BossHints.Current.PreferParries) && res.TouchedParry && !res.AnyHit &&

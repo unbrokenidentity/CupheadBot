@@ -11,6 +11,14 @@ namespace CupheadBot
 
         public static int CurrentChargeTicks => _chargeTicks;
 
+        public static void ResetState()
+        {
+            _chargeTicks = 0;
+            _releaseTicks = 0;
+            _switchCooldown = 0;
+            _wasSwitchPressed = false;
+        }
+
         public static void DecideCombat(
             WorldState state,
             GroundManeuver man,

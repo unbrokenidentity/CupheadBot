@@ -1,10 +1,11 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
-
+<Import Project="CupheadBot.csproj.user" Condition="Exists('CupheadBot.csproj.user')" />
 	<PropertyGroup>
 		<TargetFramework>net35</TargetFramework>
 		<AssemblyName>CupheadBot</AssemblyName>
 		<LangVersion>7.3</LangVersion>
 		<ImplicitUsings>disable</ImplicitUsings>
+		<DefaultItemExcludes>$(DefaultItemExcludes);CupheadBot.Tests\**;tools\**</DefaultItemExcludes>
 
 		<_SteamPath Condition="'$(CupheadDir)' == '' and '$([MSBuild]::IsOSPlatform(`Windows`))' == 'true'">$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Valve\Steam', 'InstallPath', null, RegistryView.Registry32))</_SteamPath>
 		<_SteamPath Condition="'$(_SteamPath)' == '' and '$([MSBuild]::IsOSPlatform(`Windows`))' == 'true'">$([MSBuild]::GetRegistryValueFromView('HKEY_CURRENT_USER\Software\Valve\Steam', 'SteamPath', null, RegistryView.Default))</_SteamPath>
@@ -16,6 +17,9 @@
 		<CupheadDir Condition="'$(CupheadDir)' == '' and Exists('C:\GOG Games\Cuphead\Cuphead_Data\Managed\Assembly-CSharp.dll')">C:\GOG Games\Cuphead</CupheadDir>
 
 		<FrameworkPathOverride Condition="'$(CupheadDir)' != ''">$(CupheadDir)\Cuphead_Data\Managed</FrameworkPathOverride>
+		<EnableFrameworkPathOverride Condition="'$(CupheadDir)' != ''">true</EnableFrameworkPathOverride>
+		<_TargetFrameworkDirectories Condition="'$(CupheadDir)' != ''">$(CupheadDir)\Cuphead_Data\Managed</_TargetFrameworkDirectories>
+		<_FullFrameworkReferenceAssemblyPaths Condition="'$(CupheadDir)' != ''">$(CupheadDir)\Cuphead_Data\Managed</_FullFrameworkReferenceAssemblyPaths>
 		<AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
 		<DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
 		<NoStdLib>true</NoStdLib>
@@ -50,9 +54,26 @@
 		<Error Condition="!Exists('$(CupheadDir)\BepInEx\core\BepInEx.dll')" Text="BepInEx was not found in '$(CupheadDir)\BepInEx\core'. Install BepInEx 5 into your Cuphead folder first." />
 	</Target>
 
-	<Target Name="PostBuild" AfterTargets="PostBuildEvent" Condition="'$(SkipPluginCopy)' != 'true' and Exists('$(CupheadDir)\BepInEx')">
-		<MakeDir Directories="$(CupheadDir)\BepInEx\plugins" />
-		<Copy SourceFiles="$(TargetPath)" DestinationFolder="$(CupheadDir)\BepInEx\plugins" />
-	</Target>
+	<Target Name="PostBuild"
+        AfterTargets="PostBuildEvent"
+        Condition="'$(SkipPluginCopy)' != 'true' and Exists('$(CupheadDir)\BepInEx')">
+
+    <MakeDir Directories="$(CupheadDir)\BepInEx\plugins" />
+
+    <Copy SourceFiles="$(TargetPath)"
+           DestinationFolder="$(CupheadDir)\BepInEx\plugins" />
+
+</Target>
+
+<Target Name="BypassNet35TargetingPack"
+        BeforeTargets="GetReferenceAssemblyPaths">
+
+    <PropertyGroup>
+        <_TargetFrameworkDirectories Condition="'$(CupheadDir)' != ''">$(CupheadDir)\Cuphead_Data\Managed</_TargetFrameworkDirectories>
+        <_FullFrameworkReferenceAssemblyPaths Condition="'$(CupheadDir)' != ''">$(CupheadDir)\Cuphead_Data\Managed</_FullFrameworkReferenceAssemblyPaths>
+        <TargetFrameworkDirectory Condition="'$(CupheadDir)' != ''">$(CupheadDir)\Cuphead_Data\Managed</TargetFrameworkDirectory>
+    </PropertyGroup>
+
+</Target>
 
 </Project>

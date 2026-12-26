@@ -296,10 +296,18 @@ namespace CupheadBot
                 if (pathOut != null) pathOut[t] = s.Pos;
                 if (shrunkOut != null) shrunkOut[t] = s.ShrinkState == PlanePlayerAnimationController.ShrinkStates.Shrunk;
 
+                float pCenterX = s.Pos.x - 10f;
+                float pCenterY = s.Pos.y + 20f;
+
+                if (s.ShrinkState != PlanePlayerAnimationController.ShrinkStates.Shrunk &&
+                    s.ParryState == PlanePlayerParryController.ParryState.Ready &&
+                    PlaneFrameCache.ParryCount > 0)
+                {
+                    TrySimulateParry(state, ref s, pCenterX, pCenterY, t, (t + 1) * dt);
+                }
+
                 if (!smokeInvuln)
                 {
-                    float pCenterX = s.Pos.x - 10f;
-                    float pCenterY = s.Pos.y + 20f;
                     float pHalf = 37.5f + SafetyPad;
                     EvaluateHazards(ref s, pCenterX, pCenterY, pHalf, t, false);
                 }
@@ -401,20 +409,29 @@ namespace CupheadBot
                 float dyAbs = Mathf.Abs(pCenterY - bh.CenterY);
                 float gapY = dyAbs - (pHalf + bh.BoundHalfY);
 
+                bool ignoreDistForParry = BossHints.Current.PreferParries && bh.IsParryable &&
+                                       s.ParryState == PlanePlayerParryController.ParryState.Ready;
+
                 if (gapX > 160f || gapY > 160f)
                 {
-                    float farDist = gapX > gapY ? gapX : gapY;
-                    if (farDist < s.MinHazardDist) s.MinHazardDist = farDist;
-                    if (s.PostUnshrinkTicks > 0 && farDist < s.MinPostUnshrinkDist)
-                        s.MinPostUnshrinkDist = farDist;
+                    if (!ignoreDistForParry)
+                    {
+                        float farDist = gapX > gapY ? gapX : gapY;
+                        if (farDist < s.MinHazardDist) s.MinHazardDist = farDist;
+                        if (s.PostUnshrinkTicks > 0 && farDist < s.MinPostUnshrinkDist)
+                            s.MinPostUnshrinkDist = farDist;
+                    }
                     continue;
                 }
 
                 float dist = ComputeBakedDistance(in bh, pCenterX, pCenterY, pHalf, dxAbs, dyAbs, gapX, gapY);
 
-                if (dist < s.MinHazardDist) s.MinHazardDist = dist;
-                if (s.PostUnshrinkTicks > 0 && dist < s.MinPostUnshrinkDist)
-                    s.MinPostUnshrinkDist = dist;
+                if (!ignoreDistForParry)
+                {
+                    if (dist < s.MinHazardDist) s.MinHazardDist = dist;
+                    if (s.PostUnshrinkTicks > 0 && dist < s.MinPostUnshrinkDist)
+                        s.MinPostUnshrinkDist = dist;
+                }
 
                 if (dist <= 0f && !postHitGrace)
                 {

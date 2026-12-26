@@ -49,6 +49,13 @@ namespace CupheadBot
         private static bool _prevPlanValid = false;
         private static int _prevStep0TicksElapsed = 0;
 
+        public static void ResetState()
+        {
+            _prevPlanValid = false;
+            _prevStep0TicksElapsed = 0;
+            System.Array.Clear(_prevActions, 0, _prevActions.Length);
+        }
+
         public static GroundManeuver Plan(
             WorldState state,
             float dt,

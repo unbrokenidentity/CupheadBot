@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+﻿using System.Runtime.CompilerServices;
+using UnityEngine;
 
 namespace CupheadBot
 {
@@ -33,6 +34,26 @@ namespace CupheadBot
         private static bool _wasDashPressed = false;
         private static bool _wasSuperPressed = false;
 
+        public static void ResetState()
+        {
+            _lastManeuver = GroundManeuver.Stand;
+            _lastBestResult = default(SimResult);
+            _wasJumpPressed = false;
+            _wasDashPressed = false;
+            _wasSuperPressed = false;
+            LastAction = "None";
+            LastPlanSequence = "";
+            LastScore = 0f;
+            LastAnyGroundSafe = false;
+            LastCandidateCount = 0;
+            LastRootStatusCount = 0;
+            AltPathCount = 0;
+            LastJumpOut = LastDashOut = LastLockOut = LastSuperOut = LastShootOut = LastSwitchOut = false;
+            LastRawAxisX = LastRawAxisY = 0f;
+            GroundPlanner.ResetState();
+            GroundCombat.ResetState();
+        }
+
         static GroundBrain()
         {
             for (int i = 0; i < MaxAltPaths; i++)
@@ -41,7 +62,12 @@ namespace CupheadBot
 
         public static void Decide(WorldState state)
         {
-            float dt = Mathf.Max(CupheadTime.FixedDelta, 0.008f);
+            Decide(state, CupheadTime.FixedDelta);
+        }
+
+        public static void Decide(WorldState state, float dt)
+        {
+            dt = Mathf.Max(dt, 0.008f);
             float arenaCenterX = (state.ArenaLeft + state.ArenaRight) * 0.5f;
 
             int currentPlatIdx = FindStandingPlatformIndex(state, state.PlayerPos);
@@ -92,7 +118,12 @@ namespace CupheadBot
 
         public static void StepCached(WorldState state, int tickOffset)
         {
-            float dt = Mathf.Max(CupheadTime.FixedDelta, 0.008f);
+            StepCached(state, tickOffset, CupheadTime.FixedDelta);
+        }
+
+        public static void StepCached(WorldState state, int tickOffset, float dt)
+        {
+            dt = Mathf.Max(dt, 0.008f);
             GroundManeuver chosen = GroundPlanner.GetCachedActionForOffset(tickOffset);
             if (state.Dashing && chosen != GroundManeuver.Stand &&
                 chosen != GroundManeuver.WalkLeft && chosen != GroundManeuver.WalkRight)
@@ -357,16 +388,8 @@ namespace CupheadBot
                     axisY = -axisY;
             }
 
-            if (Level.Current != null && Level.Current.CameraRotates && Camera.main != null)
-            {
-                float rotZ = Camera.main.transform.rotation.eulerAngles.z;
-                if (SettingsData.Data.rotateControlsWithCamera || Mathf.Abs(rotZ - 180f) <= 1f)
-                {
-                    Vector2 rotated = Quaternion.Inverse(Camera.main.transform.rotation) * new Vector2(axisX, axisY);
-                    axisX = Mathf.Clamp(rotated.x, -1f, 1f);
-                    axisY = Mathf.Clamp(rotated.y, -1f, 1f);
-                }
-            }
+            if (state.CameraRotates)
+                ApplyCameraRotation(ref axisX, ref axisY);
 
             _wasJumpPressed = jump;
             _wasDashPressed = dash;
@@ -383,6 +406,21 @@ namespace CupheadBot
             BotInput.SetButton(CupheadButton.Lock, lockAim);
             BotInput.SetButton(CupheadButton.Super, super);
             BotInput.SetButton(CupheadButton.SwitchWeapon, switchWeapon);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ApplyCameraRotation(ref float axisX, ref float axisY)
+        {
+            if (Level.Current != null && Level.Current.CameraRotates && Camera.main != null)
+            {
+                float rotZ = Camera.main.transform.rotation.eulerAngles.z;
+                if (SettingsData.Data.rotateControlsWithCamera || Mathf.Abs(rotZ - 180f) <= 1f)
+                {
+                    Vector2 rotated = Quaternion.Inverse(Camera.main.transform.rotation) * new Vector2(axisX, axisY);
+                    axisX = Mathf.Clamp(rotated.x, -1f, 1f);
+                    axisY = Mathf.Clamp(rotated.y, -1f, 1f);
+                }
+            }
         }
     }
 }
