@@ -176,6 +176,28 @@ namespace CupheadBot
             return false;
         }
 
+        private static int FindStandingPlatformIndex(WorldState state, Vector2 pos)
+        {
+            if (!state.Grounded) return -1;
+            int bestIdx = -1;
+            float bestDy = float.MaxValue;
+            for (int i = 0; i < state.Platforms.Count; i++)
+            {
+                var p = state.Platforms[i];
+                if (pos.x >= p.Bounds.min.x - 25f && pos.x <= p.Bounds.max.x + 25f &&
+                    pos.y <= p.Bounds.max.y + 15f && pos.y >= p.Bounds.min.y - 25f)
+                {
+                    float dy = Mathf.Abs(pos.y - p.Bounds.max.y);
+                    if (dy < 45f && dy < bestDy)
+                    {
+                        bestDy = dy;
+                        bestIdx = i;
+                    }
+                }
+            }
+            return bestIdx;
+        }
+
         private static bool IsExSafeSimulation(WorldState state, float aimDirX, float aimDirY, float dt)
         {
             const int ticks = 26;
@@ -189,8 +211,8 @@ namespace CupheadBot
 
             float gravMult = state.GravityReversed ? -1f : 1f;
             Vector2 pos = state.PlayerPos;
-            float minClampX = state.ArenaLeft + 26f;
-            float maxClampX = state.ArenaRight - 26f;
+            float minClampX = Mathf.Min(state.LevelLeft + 25f, state.PlayerPos.x);
+            float maxClampX = Mathf.Max(state.LevelRight - 25f, state.PlayerPos.x);
             float halfX = 31f;
             float halfY = 58.5f;
 
@@ -201,11 +223,27 @@ namespace CupheadBot
 
             int hazCount = SimFrameCache.HazardCount;
             int platCount = SimFrameCache.PlatCount;
+            int standPlatIdx = FindStandingPlatformIndex(state, state.PlayerPos);
+            bool trackStandPlat = standPlatIdx >= 0 && standPlatIdx < platCount;
 
             for (int t = 0; t < ticks; t++)
             {
                 int ft = Mathf.Clamp(t, 0, GroundManeuvers.TotalHorizon - 1);
+
+                if (trackStandPlat && !BossHints.IsPlatformDying(state, standPlatIdx))
+                {
+                    BakedPlatformFrame currentStandPlat = SimFrameCache.PlatFrames[ft * platCount + standPlatIdx];
+                    if (currentStandPlat.Active)
+                        pos.x += currentStandPlat.VelX * dt;
+                }
+
                 pos.x = Mathf.Clamp(pos.x + vx * dt, minClampX, maxClampX);
+
+                if (BossHints.Current.HasSafeBounds &&
+                    (pos.x < BossHints.Current.SafeLeft || pos.x > BossHints.Current.SafeRight))
+                    return false;
+                if (BossHints.Current.IsXInAvoidColumn(pos.x, 10f))
+                    return false;
 
                 float pCenterX = pos.x;
                 float pCenterY = pos.y + 62f * gravMult;
@@ -219,7 +257,7 @@ namespace CupheadBot
                     BakedHazard bh = SimFrameCache.Hazards[baseIdx + h];
                     if (ft < bh.ActiveFromTick || ft >= bh.ActiveUntilTick) continue;
                     float dist = GroundCollisionSim.BakedHazardDistance(in bh, pCenterX, pCenterY, halfX, halfY);
-                    if (dist <= 0f)
+                    if (dist <= 10f)
                         return false;
                 }
 
@@ -229,15 +267,28 @@ namespace CupheadBot
                     if (platCount > 0)
                     {
                         int platBase = ft * platCount;
-                        for (int p = 0; p < platCount; p++)
+                        if (trackStandPlat)
                         {
-                            BakedPlatformFrame plat = SimFrameCache.PlatFrames[platBase + p];
-                            if (!plat.Active) continue;
-                            if (pos.x >= plat.MinX - 24.5f && pos.x <= plat.MaxX + 24.5f &&
-                                pos.y >= plat.TopY - 60f && pos.y <= plat.TopY + 20f)
+                            BakedPlatformFrame standPlat = SimFrameCache.PlatFrames[platBase + standPlatIdx];
+                            if (!standPlat.Active ||
+                                pos.x < standPlat.MinX - 24.5f || pos.x > standPlat.MaxX + 24.5f)
                             {
-                                supported = true;
-                                break;
+                                return false;
+                            }
+                            supported = true;
+                        }
+                        else
+                        {
+                            for (int p = 0; p < platCount; p++)
+                            {
+                                BakedPlatformFrame plat = SimFrameCache.PlatFrames[platBase + p];
+                                if (!plat.Active) continue;
+                                if (pos.x >= plat.MinX - 24.5f && pos.x <= plat.MaxX + 24.5f &&
+                                    pos.y >= plat.TopY - 60f && pos.y <= plat.TopY + 20f)
+                                {
+                                    supported = true;
+                                    break;
+                                }
                             }
                         }
                     }

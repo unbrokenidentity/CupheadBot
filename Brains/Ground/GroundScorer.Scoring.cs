@@ -37,7 +37,7 @@ namespace CupheadBot
             utility += EvaluateCombatPositioningLight(state, s.Pos, in ctx);
             utility += ScoreObjectivesIntermediate(state, in s, in ctx, bestSafePlatX);
 
-            if (!s.CanAirDash) utility -= 40f;
+            if (!s.CanAirDash) utility -= 150f;
             if (state.IsChalice && s.DoubleJumped) utility -= 25f;
 
             return new ScoreRank(survival, tactical.ConstraintRank, utility);
@@ -112,9 +112,11 @@ namespace CupheadBot
             bool anyHard = res.AnyHardHit;
             bool anySoft = res.AnySoftHit;
             bool anyHit = res.AnyHit;
-            bool canRecoverFall = res.EndCanAirDash || (state.IsChalice && !res.EndDoubleJumped);
-            bool fatalFall = res.EndFallingOverDanger && !canRecoverFall;
             bool terminalChecked = includeTerminal && res.TerminalChecked;
+            bool canRecoverFall = res.EndCanAirDash ||
+                                  (state.IsChalice && !res.EndDoubleJumped) ||
+                                  (terminalChecked && res.EscapeWays > 0);
+            bool fatalFall = res.EndFallingOverDanger && !canRecoverFall;
 
             // Tier 1: survival (lexicographic)
             int survival = ComputeSurvivalRank(anyHard, anySoft, res.SmokeDashedThroughWide, terminalChecked, res.EscapeWays, fatalFall);
@@ -206,7 +208,8 @@ namespace CupheadBot
                 WarmStartBonus = 0f
             };
 
-            return new ScoreRank(survival, tactical.ConstraintRank, utility);
+            int finalConstraintRank = anyHard ? 2 : tactical.ConstraintRank;
+            return new ScoreRank(survival, finalConstraintRank, utility);
         }
 
         private static int ComputeSurvivalRank(
@@ -558,10 +561,19 @@ namespace CupheadBot
                 }
 
                 float targetPlatX = BossHints.Current.HasPreferredX ? BossHints.Current.PreferredX : bestSafePlatX;
-                if (startPlatIdx >= 0 && startPlatIdx < _cachedPlatCount && GroundManeuvers.IsGround(rootMan))
+                if (startPlatIdx >= 0 && startPlatIdx < _cachedPlatCount && startPlatIdx < state.Platforms.Count &&
+                    GroundManeuvers.IsGround(rootMan))
                 {
                     var curPlat = state.Platforms[startPlatIdx];
-                    targetPlatX = Mathf.Clamp(targetPlatX, curPlat.Bounds.min.x + 38f, curPlat.Bounds.max.x - 38f);
+                    bool curPlatLeavingArena =
+                        (curPlat.Velocity.x < -40f && curPlat.Bounds.min.x < state.ArenaLeft + 80f) ||
+                        (curPlat.Velocity.x > 40f && curPlat.Bounds.max.x > state.ArenaRight - 80f);
+                    if (res.EndPlatIdx == startPlatIdx &&
+                        !IsPlatformDyingCached(startPlatIdx) &&
+                        !curPlatLeavingArena)
+                    {
+                        targetPlatX = Mathf.Clamp(targetPlatX, curPlat.Bounds.min.x + 38f, curPlat.Bounds.max.x - 38f);
+                    }
                 }
                 score -= Mathf.Abs(res.EndPos.x - targetPlatX) * 0.80f;
 

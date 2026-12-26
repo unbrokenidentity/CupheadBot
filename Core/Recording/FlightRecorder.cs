@@ -120,7 +120,7 @@ namespace CupheadBot
     public static partial class FlightRecorder
     {
         private const int RingSize = 180;
-        private const int IncidentTicks = 100; // 85 before + 15 after
+        private const int IncidentTicks = 53; // 45 before + 8 after
         private const int MaxIncidents = 8;
 
         private const int PredRingSize = 24;
@@ -499,7 +499,7 @@ namespace CupheadBot
             inc.RawColliderCount = CaptureRawColliderAudit(_lastWorldState, inc.RawColliders);
             inc.Count = 0;
 
-            int preCount = 85;
+            int preCount = 45;
             int start = (_ringHead - preCount + RingSize) % RingSize;
             for (int i = 0; i < preCount; i++)
             {
@@ -510,7 +510,7 @@ namespace CupheadBot
             }
 
             inc.HitIndexInArray = Mathf.Max(0, inc.Count - 1);
-            inc.PostTicksRemaining = (hpAfter <= 0) ? 5 : 15;
+            inc.PostTicksRemaining = (hpAfter <= 0) ? 4 : 8;
             _activeRecordingIdx = _incidentCount;
             _incidentCount++;
         }

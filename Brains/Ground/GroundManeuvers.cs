@@ -131,10 +131,20 @@ namespace CupheadBot
         public static readonly int[] StepStarts = { 0, 2, 7, 16, 29 };
         public static readonly int[] StepLengths = { 2, 5, 9, 13, 18 };
 
-        public static bool IsBranchAllowed(GroundManeuver m, in SimState s)
+        public static bool IsBranchAllowed(GroundManeuver m, in SimState s, int stepLen, float dt)
         {
-            if (s.Dashing || s.DashStarting)
+            if (s.DashStarting)
                 return m == GroundManeuver.Stand;
+
+            if (s.Dashing)
+            {
+                if (s.DashTimer + (stepLen - 1) * dt < GroundPhysicsSim.DashTime)
+                    return m == GroundManeuver.Stand;
+
+                return m == GroundManeuver.Stand ||
+                       m == GroundManeuver.WalkLeft ||
+                       m == GroundManeuver.WalkRight;
+            }
 
             if (!s.Grounded && s.JumpState == LevelPlayerMotor.JumpManager.State.Hold)
             {
@@ -237,6 +247,16 @@ namespace CupheadBot
                         return false;
                     }
                 }
+                if (world.FloorIsDangerous && !BossHints.Current.HasPendingParrySwitch)
+                {
+                    float dashDir = (m == GroundManeuver.DashLeft) ? -1f : 1f;
+                    float dashEndX = s.Pos.x + dashDir * 300f;
+                    if (dashEndX < world.ArenaLeft + 35f || dashEndX > world.ArenaRight - 35f)
+                    {
+                        pruneReason = "WallMargin";
+                        return false;
+                    }
+                }
                 bool belowPlatformsOverDanger = world.FloorIsDangerous && world.Platforms.Count > 0 && s.Pos.y < lowestPlatY - 15f;
                 if (belowPlatformsOverDanger && (s.Grounded || s.VelYNorm < -0.05f))
                 {
@@ -292,7 +312,8 @@ namespace CupheadBot
             for (int i = 0; i < world.Platforms.Count; i++)
             {
                 var p = world.Platforms[i];
-                if (x >= p.Bounds.min.x - margin && x <= p.Bounds.max.x + margin)
+                float shiftX = p.Velocity.x * 0.3f;
+                if (x >= p.Bounds.min.x + shiftX - margin && x <= p.Bounds.max.x + shiftX + margin)
                     return true;
             }
             return false;

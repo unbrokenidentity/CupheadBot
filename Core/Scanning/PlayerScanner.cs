@@ -15,8 +15,6 @@ namespace CupheadBot
         private static readonly FieldInfo _groundBufInputField = typeof(LevelPlayerMotor).GetField("bufferedInput", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo _groundBufTimerField = typeof(LevelPlayerMotor).GetField("timeSinceInputBuffered", BindingFlags.Instance | BindingFlags.NonPublic);
 
-        private static readonly FieldInfo _dashParryCooldownField = typeof(LevelPlayerMotor.DashManager).GetField("chaliceParryCoolDown", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly FieldInfo _dashParryCooldownTimerField = typeof(LevelPlayerMotor.DashManager).GetField("chaliceParryCoolDownTimer", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo _curWeaponField = typeof(LevelPlayerWeaponManager).GetField("currentWeapon", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo _weaponExField = typeof(LevelPlayerWeaponManager).GetField("ex", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo _exFiringField = typeof(LevelPlayerWeaponManager.ExState).GetField("firing", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
@@ -92,6 +90,8 @@ namespace CupheadBot
             state.CameraRotates = level.CameraRotates;
             state.CameraRotationZ = Camera.main != null ? Camera.main.transform.rotation.eulerAngles.z : 0f;
 
+            state.LevelLeft = level.Left;
+            state.LevelRight = level.Right;
             state.ArenaLeft = Mathf.Max(level.Left, camBounds.xMin);
             state.ArenaRight = Mathf.Min(level.Right, camBounds.xMax);
             state.ArenaGround = level.Ground;
@@ -304,8 +304,8 @@ namespace CupheadBot
                 {
                     state.DashTimer = dm.timer;
                     state.TimeSinceGroundDash = dm.timeSinceGroundDash;
-                    state.ChaliceParryCooldown = _dashParryCooldownField != null && (bool)_dashParryCooldownField.GetValue(dm);
-                    state.ChaliceParryCooldownTimer = _dashParryCooldownTimerField != null ? (float)_dashParryCooldownTimerField.GetValue(dm) : 0f;
+                    state.ChaliceParryCooldown = dm.chaliceParryCoolDown;
+                    state.ChaliceParryCooldownTimer = dm.chaliceParryCoolDownTimer;
                 }
 
                 if (lp.colliderManager != null)

@@ -28,8 +28,8 @@ namespace CupheadBot
 
             // Always dump the live recent ring buffer so manual F3 / late dumps show current state
             sb.AppendLine();
-            sb.AppendLine("================ LIVE RING BUFFER (LAST 40 TICKS) ================");
-            int dumpCount = Mathf.Min(40, RingSize);
+            sb.AppendLine("================ LIVE RING BUFFER (LAST 20 TICKS) ================");
+            int dumpCount = Mathf.Min(20, RingSize);
             int start = (_ringHead - dumpCount + RingSize) % RingSize;
             int printed = 0;
             FrameSlot prevPrinted = null;
@@ -39,17 +39,12 @@ namespace CupheadBot
                 FrameSlot f = _ring[(start + i) % RingSize];
                 if (!f.Valid) continue;
 
-                bool isTail = (i >= dumpCount - 12);
-                bool hasAnomaly = f.Anomalies != AnomalyFlags.None;
-                if (!isTail && !hasAnomaly && (i % 4 != 0))
+                bool isTail = (i >= dumpCount - 6);
+                if (!isTail && (i % 3 != 0))
                     continue;
 
                 bool bossDelta = prevPrinted != null && prevPrinted.BossDebugState != f.BossDebugState;
-                bool isDetail = hasAnomaly || bossDelta ||
-                                (i == dumpCount - 1) ||
-                                (i == dumpCount - 5) ||
-                                (i == dumpCount - 10) ||
-                                (i == dumpCount - 20);
+                bool isDetail = bossDelta || (i == dumpCount - 1) || (i == dumpCount - 6);
                 AppendFrame(sb, f, isDetail, i - (dumpCount - 1));
                 prevPrinted = f;
                 printed++;
@@ -135,25 +130,28 @@ namespace CupheadBot
                 AppendColliderAudit(sb, inc.RawColliders, inc.RawColliderCount, "RAW COLLIDER AUDIT AT TRIGGER");
 
             FrameSlot prevPrinted = null;
+            AnomalyFlags prevAnom = AnomalyFlags.None;
             for (int i = 0; i < inc.Count; i++)
             {
                 int rel = i - inc.HitIndexInArray;
                 FrameSlot f = inc.Frames[i];
-                bool isCritical = (rel >= -12 && rel <= 5);
-                bool isNear = (rel >= -30 && rel <= 10);
-                bool hasAnomaly = f.Anomalies != AnomalyFlags.None;
+                bool isCritical = (rel >= -8 && rel <= 3);
+                bool isNear = (rel >= -20 && rel <= 6);
+                bool anomChanged = f.Anomalies != prevAnom;
 
-                if (!isCritical && !hasAnomaly)
+                if (!isCritical && !anomChanged)
                 {
                     if (isNear && (Math.Abs(rel) % 2 != 0)) continue;
                     if (!isNear && (Math.Abs(rel) % 5 != 0)) continue;
                 }
 
                 bool bossDelta = prevPrinted != null && prevPrinted.BossDebugState != f.BossDebugState;
-                bool dumpObjects = hasAnomaly || bossDelta || rel == -8 || rel == 0 || rel == 2;
+                bool dumpObjects = bossDelta || rel == -15 || rel == -5 || rel == 0 || rel == 2 ||
+                                   (anomChanged && (f.Anomalies & (AnomalyFlags.NoSafePath | AnomalyFlags.Trapped | AnomalyFlags.ParryFail | AnomalyFlags.FloorFlip)) != 0);
 
                 AppendFrame(sb, f, dumpObjects, rel);
                 prevPrinted = f;
+                prevAnom = f.Anomalies;
             }
         }
 
@@ -236,7 +234,7 @@ namespace CupheadBot
 
             AppendSimAudit(sb, f);
 
-            if (f.CandidateCount > 0 && (dumpObjects || (relTick >= -6 && relTick <= 2)))
+            if (f.CandidateCount > 0 && (dumpObjects || (relTick >= -4 && relTick <= 1)))
                 AppendCandidates(sb, f);
 
             if (dumpObjects)

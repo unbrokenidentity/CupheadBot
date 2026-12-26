@@ -86,6 +86,8 @@ namespace CupheadBot
         public bool Started;
         public PlayerMode Mode;
 
+        public float LevelLeft;
+        public float LevelRight;
         public float ArenaLeft;
         public float ArenaRight;
         public float ArenaGround;

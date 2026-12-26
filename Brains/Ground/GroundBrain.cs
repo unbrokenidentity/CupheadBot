@@ -297,6 +297,13 @@ namespace CupheadBot
                 ref axisX, ref axisY,
                 out bool shoot, out bool lockAim, out bool super, out bool switchWeapon);
 
+            if (!state.MotorAllowInput)
+            {
+                jump = false;
+                dash = false;
+                super = false;
+            }
+
             // Edge-trigger Super and never press it while dashing / input-locked:
             // holding it through a dash caused the buffered press to expire before it could activate.
             bool superRequested = super && !state.Dashing && !dash && state.MotorAllowInput;

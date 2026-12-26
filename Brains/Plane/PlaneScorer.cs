@@ -293,7 +293,8 @@ namespace CupheadBot
                 WarmStartBonus = 0f
             };
 
-            return new ScoreRank(survival, tactical.ConstraintRank, utility);
+            int finalConstraintRank = anyHard ? 2 : tactical.ConstraintRank;
+            return new ScoreRank(survival, finalConstraintRank, utility);
         }
 
         private static int ComputeSurvivalRank(

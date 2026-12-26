@@ -311,9 +311,9 @@ namespace CupheadBot
             s.JumpState = LevelPlayerMotor.JumpManager.State.Ready;
         }
 
-        public static bool IsFallingOverDanger(WorldState state, bool grounded, float velYNorm, Vector2 pos, int tick)
+        public static bool IsFallingOverDanger(WorldState state, bool grounded, float velYNorm, Vector2 pos, int tick, bool dashing = false)
         {
-            if (grounded || !state.FloorIsDangerous || velYNorm <= 0f || state.GravityReversed)
+            if (grounded || !state.FloorIsDangerous || (!dashing && velYNorm <= 0f) || state.GravityReversed)
                 return false;
 
             int frameTick = Mathf.Clamp(tick, 0, GroundManeuvers.TotalHorizon - 1);

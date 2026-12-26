@@ -6,8 +6,8 @@ namespace CupheadBot
     internal static class GroundPlanner
     {
         // Keep at least all feasible root actions alive through the final beam step.
-        private static readonly int[] StepBeamWidths = { 16, 18, 15, 15 };
-        private const int MaxBeamWidth = 20;
+        private static readonly int[] StepBeamWidths = { 16, 22, 20, 20 };
+        private const int MaxBeamWidth = 24;
         private const int MaxCandidates = 512;
         private const int MaxTerminalChecks = 18;
         private const int NumSteps = GroundManeuvers.NumSteps;
@@ -106,7 +106,7 @@ namespace CupheadBot
             {
                 GroundManeuver man = _actions[a];
                 string pruneReason = null;
-                bool feasible = GroundManeuvers.IsBranchAllowed(man, in rootState);
+                bool feasible = GroundManeuvers.IsBranchAllowed(man, in rootState, step0Len, dt);
                 if (!feasible)
                 {
                     pruneReason = (rootState.Dashing || rootState.DashStarting) ? "Dashing" : "JumpHold";
@@ -166,7 +166,7 @@ namespace CupheadBot
                         if (candCount >= MaxCandidates) break;
                         GroundManeuver man = _actions[a];
 
-                        if (!GroundManeuvers.IsBranchAllowed(man, in parent.State))
+                        if (!GroundManeuvers.IsBranchAllowed(man, in parent.State, stepLen, dt))
                             continue;
                         if (!GroundManeuvers.IsStepFeasible(man, state, parent.State, false, stepOnFallPlat, lowestPlatY))
                             continue;
@@ -532,6 +532,50 @@ namespace CupheadBot
                 }
             }
 
+            // Guarantee at least one dash-free branch continuing each root's own direction survives.
+            if (count < limit)
+            {
+                for (int r = 0; r < _usedRootCount.Length && count < limit; r++)
+                {
+                    if (_usedRootCount[r] <= 0) continue;
+
+                    bool hasNoDashMainDir = false;
+                    for (int k = 0; k < count; k++)
+                    {
+                        BeamNode picked = _beamCurr[k];
+                        if ((int)picked.RootAction != r) continue;
+                        if (picked.UsedDash) continue;
+                        if (step > 0 && GetBeamDirection(GetBeamStepAction(in picked, step)) != GetBeamDirection(picked.RootAction))
+                            continue;
+                        hasNoDashMainDir = true;
+                        break;
+                    }
+                    if (hasNoDashMainDir) continue;
+
+                    int bestIdx = -1;
+                    ScoreRank bestScore = ScoreRank.Worst;
+                    for (int i = 0; i < candCount; i++)
+                    {
+                        if (_pickedCand[i]) continue;
+                        BeamNode n = _beamNext[i];
+                        if ((int)n.RootAction != r) continue;
+                        if (n.UsedDash) continue;
+                        if (step > 0 && GetBeamDirection(GetBeamStepAction(in n, step)) != GetBeamDirection(n.RootAction))
+                            continue;
+                        if (n.IntermediateScore > bestScore)
+                        {
+                            bestScore = n.IntermediateScore;
+                            bestIdx = i;
+                        }
+                    }
+                    if (bestIdx >= 0)
+                    {
+                        _beamCurr[count++] = _beamNext[bestIdx];
+                        MarkPickedCand(bestIdx, step);
+                    }
+                }
+            }
+
             // Fill with branches that continue a root's own direction (e.g. JumpFullRight staying
             // rightward after Step 1) so a mid-air reversal cannot crowd them out.
             while (count < limit && count < candCount)
@@ -594,6 +638,26 @@ namespace CupheadBot
                     if (_pickedCand[i]) continue;
                     int r = (int)_beamNext[i].RootAction;
                     if (_usedRootCount[r] >= 4) continue;
+                    if (_beamNext[i].IntermediateScore > bestScore)
+                    {
+                        bestScore = _beamNext[i].IntermediateScore;
+                        bestIdx = i;
+                    }
+                }
+                if (bestIdx < 0) break;
+
+                _beamCurr[count++] = _beamNext[bestIdx];
+                MarkPickedCand(bestIdx, step);
+            }
+
+            // Final fill without the per-root < 4 cap when few roots are available (e.g. airborne).
+            while (count < limit && count < candCount)
+            {
+                int bestIdx = -1;
+                ScoreRank bestScore = ScoreRank.Worst;
+                for (int i = 0; i < candCount; i++)
+                {
+                    if (_pickedCand[i]) continue;
                     if (_beamNext[i].IntermediateScore > bestScore)
                     {
                         bestScore = _beamNext[i].IntermediateScore;

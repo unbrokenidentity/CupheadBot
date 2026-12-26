@@ -78,8 +78,8 @@ namespace CupheadBot
             float firstJumpPower = state.IsChalice ? GroundPhysicsSim.ChaliceFirstJumpPower : GroundPhysicsSim.JumpPower;
             float gravMult = state.GravityReversed ? -1f : 1f;
             float deltaVy = (GroundPhysicsSim.MaxSpeedY / (GroundPhysicsSim.TimeToMaxY * 60f)) * dt;
-            float minClampX = state.ArenaLeft + 26f;
-            float maxClampX = state.ArenaRight - 26f;
+            float minClampX = Mathf.Min(state.LevelLeft + 25f, state.PlayerPos.x);
+            float maxClampX = Mathf.Max(state.LevelRight - 25f, state.PlayerPos.x);
 
             GroundPhysicsSim.StartDashIfRequested(state, man, ref s);
 
@@ -197,7 +197,8 @@ namespace CupheadBot
                 SimulateTerminal(state, ref s, pol, GroundManeuvers.BeamHorizon, GroundManeuvers.TerminalRolloutTicks, dt, null);
 
                 int lastTick = GroundManeuvers.TotalHorizon - 1;
-                bool endFalling = GroundPhysicsSim.IsFallingOverDanger(state, s.Grounded, s.VelYNorm, s.Pos, lastTick);
+                bool endFalling = GroundPhysicsSim.IsFallingOverDanger(
+                    state, s.Grounded, s.VelYNorm, s.Pos, lastTick, s.Dashing || s.DashStarting);
                 bool canRecover = s.CanAirDash || (state.IsChalice && !s.DoubleJumped);
                 bool alive = s.FirstHitTick >= 999 && !(endFalling && !canRecover);
                 if (alive) escapeWays++;
@@ -245,8 +246,8 @@ namespace CupheadBot
             float firstJumpPower = state.IsChalice ? GroundPhysicsSim.ChaliceFirstJumpPower : GroundPhysicsSim.JumpPower;
             float gravMult = state.GravityReversed ? -1f : 1f;
             float deltaVy = (GroundPhysicsSim.MaxSpeedY / (GroundPhysicsSim.TimeToMaxY * 60f)) * dt;
-            float minClampX = state.ArenaLeft + 26f;
-            float maxClampX = state.ArenaRight - 26f;
+            float minClampX = Mathf.Min(state.LevelLeft + 25f, state.PlayerPos.x);
+            float maxClampX = Mathf.Max(state.LevelRight - 25f, state.PlayerPos.x);
 
             float axisX = policy == PolicyEscapeLeft ? -1f : (policy == PolicyEscapeRight ? 1f : 0f);
             bool checkSwitchDist = state.PitY <= -90000f || s.Pos.y > state.PitY;
@@ -424,7 +425,8 @@ namespace CupheadBot
 
         public static SimResult FinalizeResult(WorldState state, in SimState s, int beamTicks, float dt)
         {
-            bool fallingOverDanger = GroundPhysicsSim.IsFallingOverDanger(state, s.Grounded, s.VelYNorm, s.Pos, beamTicks - 1);
+            bool fallingOverDanger = GroundPhysicsSim.IsFallingOverDanger(
+                state, s.Grounded, s.VelYNorm, s.Pos, beamTicks - 1, s.Dashing || s.DashStarting);
             if (s.TouchedParrySwitch && s.FirstHitTick == 999)
                 fallingOverDanger = false;
 

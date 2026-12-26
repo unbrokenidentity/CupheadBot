@@ -27,13 +27,13 @@ namespace CupheadBot
         public override void UpdateHints(WorldState state, ref TacticalHints hints)
         {
             hints.ForceFloorDangerous = true;
-            hints.WallMarginOverride = 115f;
-            hints.WallPenaltyScale = 0.4f;
+            hints.WallMarginOverride = 190f;
+            hints.WallPenaltyScale = 0.8f;
 
             if (_dragon != null && _dragon.gameObject.activeInHierarchy)
             {
                 hints.HasSafeBounds = true;
-                hints.SafeLeft = state.ArenaLeft + 40f;
+                hints.SafeLeft = state.ArenaLeft - 200f;
                 hints.SafeRight = Mathf.Min(290f, _dragon.transform.position.x - 15f);
             }
 
@@ -61,7 +61,8 @@ namespace CupheadBot
                     hints.SafeRight = state.ArenaRight - 40f;
                     hints.HasPreferredX = true;
                     hints.PreferredX = 160f;
-                    hints.PreferHighPlatforms = true;
+                    if (state.PlayerPos.y > 0f)
+                        hints.PreferHighPlatforms = true;
                 }
             }
         }
@@ -116,7 +117,7 @@ namespace CupheadBot
                 {
                     hz.Acceleration = Vector2.zero;
                     hz.MaxAccPredictT = 0f;
-                    hz.MaxVelPredictT = 0.06f;
+                    hz.MaxVelPredictT = hz.Name == "Tail" ? 0.06f : 0f;
                     state.Hazards[i] = hz;
                     continue;
                 }

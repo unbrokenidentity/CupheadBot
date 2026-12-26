@@ -103,8 +103,12 @@ namespace CupheadBot
                 if (p.Velocity.y < -40f) s -= 900f;
                 if (hasSafeBounds && IsOutsideSafeSpan(px, pxProj, safeLeft, safeRight)) s -= 5000f;
 
-                float wallDist = Mathf.Min(px - state.ArenaLeft, state.ArenaRight - px);
+                float wallDist = Mathf.Min(pxProj - state.ArenaLeft, state.ArenaRight - pxProj);
                 if (wallDist < 260f) s -= (260f - wallDist) * 6.0f;
+
+                float pxAfter06 = px + p.Velocity.x * 0.6f;
+                if (pxAfter06 < state.ArenaLeft + 90f || pxAfter06 > state.ArenaRight - 90f)
+                    s -= 3000f;
 
                 if (hasAerialHazards)
                     s -= (py - lowestPlatY) * 1.1f;
