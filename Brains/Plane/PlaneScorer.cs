@@ -170,7 +170,11 @@ namespace CupheadBot
             if (s.ShrinkState == PlanePlayerAnimationController.ShrinkStates.Shrunk && s.MinHazardDist > 70f)
             {
                 float margin = Mathf.Clamp(s.MinHazardDist - 70f, 0f, 200f);
-                utility -= state.PlaneShrunk ? margin * 0.1f : 40f + margin * 0.5f;
+                utility -= state.PlaneShrunk ? margin * 0.1f : 120f + margin * 0.5f;
+            }
+            else if (!state.PlaneShrunk && s.ShrinkState == PlanePlayerAnimationController.ShrinkStates.Shrunk)
+            {
+                utility -= 95f;
             }
 
             if (s.ShrinkState == PlanePlayerAnimationController.ShrinkStates.Cooldown && s.MinHazardDist < 70f)
@@ -278,11 +282,11 @@ namespace CupheadBot
                 if (alreadyShrunk)
                     resourceCost += (state.HasSmokeDash && res.MinHazardDist > 120f) ? (60f + margin * 0.25f) : (margin * 0.1f);
                 else
-                    resourceCost += 40f + margin * 0.5f;
+                    resourceCost += 140f + margin * 0.5f;
                 }
                 else if (!alreadyShrunk)
                 {
-                    resourceCost += 30f;
+                    resourceCost += 110f;
                 }
             }
             if (res.EndInCooldown && res.MinHazardDist < 70f)

@@ -6,9 +6,9 @@ namespace CupheadBot
     internal static class PlanePlanner
     {
         // Keep all root actions alive through the final beam step.
-        private static readonly int[] StepBeamWidths = { 18, 24, 20, 18 };
-        private const int MaxBeamWidth = 24;
-        private const int MaxCandidates = 512; // 36 * 18 = 648
+        private static readonly int[] StepBeamWidths = { 18, 36, 36, 36 };
+        private const int MaxBeamWidth = 36;
+        private const int MaxCandidates = 768; // 36 * 18 = 648
         private const int MaxTerminalChecks = 18;
         private const int NumSteps = PlaneManeuvers.NumSteps;
 

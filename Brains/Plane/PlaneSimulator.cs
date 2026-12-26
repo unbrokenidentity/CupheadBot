@@ -11,7 +11,7 @@ namespace CupheadBot
         public const float EasingRate = 15f;
         public const float ShrinkCooldownDuration = 0.23300001f;
         public const float ParryCooldownDuration = 0.3f;
-        public const float SafetyPad = 3.5f;
+        public const float SafetyPad = 9.0f;
 
         public const int TerminalPolicyCount = 4;
         public const int PolicyHold = 0;
@@ -152,7 +152,7 @@ namespace CupheadBot
                     UpdateParrySwitchDist(ref s, pCenterX, pCenterY, nextT);
 
                 // Parry simulation (cannot parry while shrunk, weapon busy, or stoned)
-                if (!isShrunkNow && !isStonedNow && !weaponBusyNow &&
+                if (!isShrunkNow && !(t == 0 && state.PlaneShrunk) && !isStonedNow && !weaponBusyNow &&
                     s.ParryState == PlanePlayerParryController.ParryState.Ready &&
                     PlaneFrameCache.ParryCount > 0)
                 {
@@ -402,8 +402,7 @@ namespace CupheadBot
                     else
                     {
                         s.TouchedParry = true;
-                        if (BossHints.Current.PreferParries)
-                            s.ParriedRootId = parry.RootInstanceId;
+                        s.ParriedRootId = parry.RootInstanceId;
                         s.ParryState = PlanePlayerParryController.ParryState.Cooldown;
                         s.ParryCooldown = ParryCooldownDuration;
                         if (t < s.FirstParryTick) s.FirstParryTick = t;

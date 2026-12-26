@@ -269,7 +269,12 @@ namespace CupheadBot
                     else if (haz.IsExactProjectile || haz.IsSynthetic)
                         uncertainty = 0f;
                     else
-                        uncertainty = Mathf.Min(12f * nextT, 10f);
+                    {
+                        float spdSq = vx * vx + vy * vy;
+                        uncertainty = (spdSq > 150f * 150f)
+                            ? Mathf.Min(6f + 30f * nextT, 20f)
+                            : Mathf.Min(12f * nextT, 10f);
+                    }
 
                     Hazards[t * HazardCount + col] = new BakedPlaneHazard
                     {
