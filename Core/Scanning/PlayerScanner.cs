@@ -277,7 +277,7 @@ namespace CupheadBot
                 state.DashState = m.DashState;
                 state.DashDir = m.DashDirection;
 
-                state.MotorAllowInput = _allowInputField == null || (bool)_allowInputField.GetValue(m);
+                state.MotorAllowInput = m.enabled && (_allowInputField == null || (bool)_allowInputField.GetValue(m));
                 if (_groundBufTimerField != null)
                     state.MotorBufferedTimer = (float)_groundBufTimerField.GetValue(m);
                 if (_groundBufInputField != null && state.MotorBufferedTimer < LevelPlayerMotor.INPUT_BUFFER_TIME)

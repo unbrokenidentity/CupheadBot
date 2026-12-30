@@ -169,6 +169,12 @@ namespace CupheadBot
                 }
 
                 if (s.Pos.y > s.MaxY) s.MaxY = s.Pos.y;
+                if (BossHints.Current.HasAvoidPlaneY)
+                {
+                    float checkY = s.Pos.y + ((s.Grounded && s.WantDuck) ? 27f : 50f);
+                    if (BossHints.Current.IsYInAvoidPlane(checkY))
+                        s.AvoidPlaneYTicks++;
+                }
                 if (pathOut != null) pathOut[t] = s.Pos;
                 if (groundedOut != null) groundedOut[t] = s.Grounded;
                 if (dashOut != null) dashOut[t] = s.Dashing;
@@ -514,6 +520,7 @@ namespace CupheadBot
                 FirstParryTick = s.FirstParryTick,
                 PlannedParryOnTick0 = s.FirstParryTick <= 1,
                 Step0WallDist = s.Step0WallDist,
+                AvoidPlaneYTicks = s.AvoidPlaneYTicks,
                 TerminalChecked = false
             };
         }

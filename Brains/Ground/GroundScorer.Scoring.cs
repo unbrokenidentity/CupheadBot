@@ -37,6 +37,8 @@ namespace CupheadBot
                 in ctx,
                 false);
             utility += tactical.Utility;
+            if (s.AvoidPlaneYTicks > 0)
+                utility -= s.AvoidPlaneYTicks * 45f;
 
             utility += EvaluateCombatPositioningLight(state, s.Pos, in ctx);
             utility += ScoreObjectivesIntermediate(state, in s, in ctx, bestSafePlatX);
@@ -150,6 +152,8 @@ namespace CupheadBot
                 in ctx,
                 true);
             float tacticalUtil = tactical.Utility;
+            if (res.AvoidPlaneYTicks > 0)
+                tacticalUtil -= res.AvoidPlaneYTicks * 55f;
 
             float terminalUtil = 0f;
             if (terminalChecked && res.EscapeWays > 0)
@@ -370,6 +374,14 @@ namespace CupheadBot
 
             if (inAvoidColumn)
                 score -= enforceHardBounds ? 3500f : 500f;
+
+            bool inAvoidPlaneY = BossHints.Current.IsYInAvoidPlane(pos.y + 50f);
+            if (inAvoidPlaneY)
+            {
+                if (enforceHardBounds)
+                    constraintRank--;
+                score -= enforceHardBounds ? 2500f : 600f;
+            }
 
             return new TacticalResult
             {

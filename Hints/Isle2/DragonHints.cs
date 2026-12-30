@@ -111,24 +111,21 @@ namespace CupheadBot
                 else if (_leftDragon.state == DragonLevelLeftSideDragon.State.ThreeHeads)
                 {
                     hints.HasSafeBounds = true;
-                    hints.SafeLeft = _leftDragon.transform.position.x + 175f;
+                    hints.SafeLeft = _leftDragon.transform.position.x + 250f;
                     hints.SafeRight = state.ArenaRight - 40f;
                     hints.HasPreferredX = true;
                     hints.PreferredX = 140f;
 
                     bool torchActive = _torchCollider != null && _torchCollider.enabled && _torchCollider.gameObject.activeInHierarchy;
                     bool torchThreat = TryGetTorchTiming(out float torchDelay, out float torchY, out _);
-                    if (torchActive || (torchThreat && torchDelay <= 0.85f))
+                    if (torchActive || torchThreat)
                     {
                         float effectiveY = torchActive ? _torchCollider.transform.TransformPoint(_torchCollider.offset).y : torchY;
-                        if (state.PlayerPos.y >= effectiveY + 55f)
+                        hints.AddAvoidPlaneY(effectiveY, 75f);
+                        if (state.PlayerPos.y >= effectiveY + 65f)
                             hints.PreferHighPlatforms = true;
                         else
                             hints.PreferLowPlatforms = true;
-                    }
-                    else if (state.PlayerPos.y < -120f || state.PlayerPos.y > 0f)
-                    {
-                        hints.PreferHighPlatforms = true;
                     }
                 }
             }
@@ -212,28 +209,19 @@ namespace CupheadBot
             bool torchOn = _middleHeadAnim != null && _middleHeadAnim.GetBool("TorchOn");
             if (isCont)
             {
-                if (torchOn && _middleHeadAnim != null)
-                {
-                    var mhInfo = _middleHeadAnim.GetCurrentAnimatorStateInfo(0);
-                    float mhLen = mhInfo.length > 0.01f ? mhInfo.length : 0.25f;
-                    activeDelay = Mathf.Clamp((1f - Mathf.Clamp01(mhInfo.normalizedTime)) * mhLen - 0.03f, 0f, 0.35f);
-                }
-                else
-                {
-                    activeDelay = Mathf.Max(0.04f, (1f - Mathf.Clamp01(info4.normalizedTime)) * loopLen);
-                }
+                activeDelay = torchOn ? 0f : 0.05f;
             }
             else if (isWarn1)
             {
-                activeDelay = Mathf.Max(0f, 0.28f + (Mathf.Max(0, warnDur1 - counter) + fracRem) * loopLen);
+                activeDelay = Mathf.Max(0f, (Mathf.Max(0, warnDur1 - counter) + fracRem) * loopLen * 0.7f);
             }
             else if (isWarn2)
             {
-                activeDelay = Mathf.Max(0f, 0.20f + (Mathf.Max(0, warnDur2 - counter) + fracRem) * loopLen);
+                activeDelay = Mathf.Max(0f, (Mathf.Max(0, warnDur2 - counter) + fracRem) * loopLen * 0.7f);
             }
             else
             {
-                activeDelay = Mathf.Max(0.45f, warnDur1 * loopLen + 0.28f);
+                activeDelay = Mathf.Max(0.25f, warnDur1 * loopLen * 0.7f);
             }
 
             if (_torchCollider != null)
@@ -253,10 +241,6 @@ namespace CupheadBot
 
         public override void PostProcessEntities(WorldState state)
         {
-            bool isThreeHeads = _leftDragon != null &&
-                                (_leftDragon.state == DragonLevelLeftSideDragon.State.ThreeHeads ||
-                                 _leftDragon.state == DragonLevelLeftSideDragon.State.Transition);
-
             for (int i = state.Targets.Count - 1; i >= 0; i--)
             {
                 if (state.Targets[i].Name.StartsWith("Dragon_Potion_"))
@@ -327,8 +311,7 @@ namespace CupheadBot
                     continue;
                 }
 
-                if (hz.Name == "Head" || hz.Name == "DamageBox" || hz.Name == "Fire" ||
-                    (isThreeHeads && (hz.Name == "TopLayer" || hz.Name == "MidLayer" || hz.Name == "BottomLayer")))
+                if (hz.Name == "Head" || hz.Name == "DamageBox" || hz.Name == "Fire")
                 {
                     hz.Velocity = Vector2.zero;
                     hz.Acceleration = Vector2.zero;

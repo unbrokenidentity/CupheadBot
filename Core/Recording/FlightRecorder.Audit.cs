@@ -77,6 +77,7 @@ namespace CupheadBot
                 }
 
                 if (bestIdx < 0) break;
+                if (outCount >= 6 && bestDist > 220f) break;
 
                 Collider2D c = _auditColliderBuf[bestIdx];
                 int cid = c.GetInstanceID();

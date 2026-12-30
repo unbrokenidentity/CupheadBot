@@ -103,7 +103,7 @@ namespace CupheadBot
                               !state.IsPostHitInvuln && !state.ChaliceShieldOn &&
                               state.SuperMeter >= 50f && state.EquippedCharm != Charm.charm_EX &&
                               IsGroundPanicSuperArt(state.EquippedSuper) &&
-                              (!state.FloorIsDangerous || isInvulnSuper || state.PlayerHP <= 1);
+                              (!state.FloorIsDangerous || isInvulnSuper);
 
             ApplyControls(
                 state,

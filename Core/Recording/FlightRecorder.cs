@@ -120,7 +120,7 @@ namespace CupheadBot
     public static partial class FlightRecorder
     {
         private const int RingSize = 180;
-        private const int IncidentTicks = 53; // 45 before + 8 after
+        private const int IncidentTicks = 39;
         private const int MaxIncidents = 8;
 
         private const int PredRingSize = 24;
@@ -288,7 +288,7 @@ namespace CupheadBot
             public bool HasDamageInfo;
             public DamageAuditInfo DamageInfo;
             public string BossDebugStateAtTrigger;
-            public readonly ColliderAuditEntry[] RawColliders = new ColliderAuditEntry[32];
+            public readonly ColliderAuditEntry[] RawColliders = new ColliderAuditEntry[12];
             public int RawColliderCount;
             public int HitIndexInArray;
             public int Count;
@@ -327,7 +327,7 @@ namespace CupheadBot
         private static int _lastParryPressTick = -999;
         private static int _lastHookDamageTick = -999;
 
-        private static readonly ColliderAuditEntry[] _liveAuditColliders = new ColliderAuditEntry[32];
+        private static readonly ColliderAuditEntry[] _liveAuditColliders = new ColliderAuditEntry[12];
         private static int _liveAuditCount = 0;
 
         static FlightRecorder()
@@ -504,7 +504,7 @@ namespace CupheadBot
             inc.RawColliderCount = CaptureRawColliderAudit(_lastWorldState, inc.RawColliders);
             inc.Count = 0;
 
-            int preCount = 45;
+            int preCount = 36;
             int start = (_ringHead - preCount + RingSize) % RingSize;
             for (int i = 0; i < preCount; i++)
             {
@@ -515,7 +515,7 @@ namespace CupheadBot
             }
 
             inc.HitIndexInArray = Mathf.Max(0, inc.Count - 1);
-            inc.PostTicksRemaining = (hpAfter <= 0) ? 4 : 8;
+            inc.PostTicksRemaining = (hpAfter <= 0) ? 2 : 3;
             _activeRecordingIdx = _incidentCount;
             _incidentCount++;
         }

@@ -154,8 +154,11 @@ namespace CupheadBot
                                     IsOnStationarySafePlatform(state);
                 bool canExHere = !state.FloorIsDangerous || !BossHints.Current.FloorTouchIsHazard;
 
-                if (hasSuperArt && canSuperHere && state.SuperMeter >= 50f && minHazardDist > 110f &&
-                    (aligned || state.EquippedSuper == Super.level_super_invincible || state.EquippedSuper == Super.level_super_chalice_shield))
+                bool isInvulnSuper = state.EquippedSuper == Super.level_super_invincible ||
+                                     state.EquippedSuper == Super.level_super_chalice_shield;
+                float minSuperHazardDist = isInvulnSuper ? 110f : 220f;
+                if (hasSuperArt && canSuperHere && state.SuperMeter >= 50f && minHazardDist > minSuperHazardDist &&
+                    (aligned || isInvulnSuper))
                 {
                     super = true;
                 }

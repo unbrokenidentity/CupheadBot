@@ -75,6 +75,7 @@ namespace CupheadBot
         public bool TouchedParrySwitch;
         public bool SmokeDashedThroughWide;
         public float Step0WallDist;
+        public int AvoidPlaneYTicks;
     }
 
     internal struct SimResult
@@ -118,6 +119,7 @@ namespace CupheadBot
         public int FirstParryTick;
         public bool PlannedParryOnTick0;
         public float Step0WallDist;
+        public int AvoidPlaneYTicks;
 
         public bool AnyHardHit
         {
@@ -154,7 +156,8 @@ namespace CupheadBot
 
                 return m == GroundManeuver.Stand ||
                        m == GroundManeuver.WalkLeft ||
-                       m == GroundManeuver.WalkRight;
+                       m == GroundManeuver.WalkRight ||
+                       m == GroundManeuver.Duck;
             }
 
             if (!s.Grounded && s.JumpState == LevelPlayerMotor.JumpManager.State.Hold)
@@ -247,7 +250,6 @@ namespace CupheadBot
                 }
                 else if (s.Grounded && s.PlatIdx >= 0 && s.PlatIdx < world.Platforms.Count && !BossHints.Current.HasPendingParrySwitch)
                 {
-                    // Prevent ground-dashing off a platform over a dangerous floor when no adjacent platform can catch the landing
                     float dashDir = (m == GroundManeuver.DashLeft) ? -1f : 1f;
                     var curPlat = world.Platforms[s.PlatIdx];
                     float dashEndX = s.Pos.x + dashDir * 300f;
@@ -255,6 +257,21 @@ namespace CupheadBot
                         !HasPlatformNearX(world, dashEndX, s.Pos.y, 25f))
                     {
                         pruneReason = "NoPlatLanding";
+                        return false;
+                    }
+                }
+                else if (!s.Grounded && world.Platforms.Count > 0 && !BossHints.Current.HasPendingParrySwitch)
+                {
+                    if (!isRootStep && BossHints.Current.IsYInAvoidPlane(s.Pos.y + 50f))
+                    {
+                        pruneReason = "AvoidPlaneY";
+                        return false;
+                    }
+                    float dashDir = (m == GroundManeuver.DashLeft) ? -1f : 1f;
+                    float dashEndX = s.Pos.x + dashDir * 300f;
+                    if (!HasPlatformNearX(world, dashEndX, s.Pos.y + 15f, 25f))
+                    {
+                        pruneReason = "NoAirPlatLanding";
                         return false;
                     }
                 }
@@ -313,8 +330,13 @@ namespace CupheadBot
 
             if (m == GroundManeuver.Duck && !s.Grounded)
             {
-                pruneReason = "NotGrounded";
-                return false;
+                bool landingSoon = s.VelYNorm >= -0.05f &&
+                                   (!world.FloorIsDangerous || HasPlatformNearX(world, s.Pos.x, s.Pos.y, 15f));
+                if (!landingSoon)
+                {
+                    pruneReason = "NotGrounded";
+                    return false;
+                }
             }
 
             if (IsJump(m))

@@ -123,6 +123,9 @@ namespace CupheadBot
                 if (BossHints.Current.IsXInAvoidColumn(pxProj, 40f))
                     s -= 800f;
 
+                if (BossHints.Current.IsYInAvoidPlane(py + 50f))
+                    s -= 2500f;
+
                 for (int h = 0; h < state.Hazards.Count; h++)
                 {
                     var haz = state.Hazards[h];
