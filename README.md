@@ -2,6 +2,8 @@
 
 Algorithmic bot for Cuphead (BepInEx 5 plugin). Reads 2D colliders and internal player/boss state out of Unity and simulates ahead to pick inputs (P1 only).
 
+![CupheadBot Showcase](Showcase/demo.webp)
+
 Right now it clears roughly 65-70% of all bosses across the base game, King Dice, DLC, and King's Leap, and I'm pushing that higher almost daily as I fix edge cases and add boss-specific logic.
 
 ## Install & Build
